@@ -387,9 +387,9 @@ matchHint:SetPoint("TOP", challengeBtn, "BOTTOM", 0, -6)
 function UpdateMatchHint()
 	local n = ns.NormalizeBestOf(bestInput:GetText())
 	if n > 1 then
-		matchHint:SetText(("Best of %d: first to %d round wins. Points are paid when the match ends."):format(n, ns.Need(n)))
+		T.FitText(matchHint, ("Best of %d: first to %d wins. Points are paid at match end."):format(n, ns.Need(n)), 308, T.FONT_BODY, 9, "", 9)
 	else
-		matchHint:SetText("One round. Points are paid when someone rolls a 1.")
+		T.FitText(matchHint, "One round. Points are paid when someone rolls a 1.", 308, T.FONT_BODY, 9, "", 9)
 	end
 end
 bestInput:HookScript("OnTextChanged", UpdateMatchHint)
@@ -769,49 +769,40 @@ innerDisc:SetVertexColor(0, 0, 0, 0.7)
 
 local capTop = T.Text(arena, 9, T.FONT_BODY, C.muted)
 capTop:SetPoint("CENTER", 0, 40)
-local number = T.Text(arena, 50, T.FONT_NUM, C.text, "OUTLINE")
-number:SetPoint("CENTER", 0, 2)
+-- The roll number uses the game's own font at a fixed size. A bundled font's measured width can come back wrong in
+-- game, which once blew the number up past the ring; the game font measures reliably. Long numbers shrink to fit.
+local number = T.Text(arena, 44, T.FONT_BODY, C.text, "OUTLINE")
+number:SetPoint("CENTER", 0, 0)
 number:SetJustifyH("CENTER")
 number:SetJustifyV("MIDDLE")
-
--- The client scales bundled fonts differently from the point size we ask for, so size the
--- number from a measured digit: a "0" should be NUM_DIGIT_W wide (about 40px tall ink).
--- Long numbers shrink to fit inside the ring.
-local NUM_DIGIT_W, NUM_MAX_W = 25, 150
-local numBase, numCur
+local NUM_SIZE, NUM_MAX_W = 44, 150
+local numCur
 local function NumFont(size)
 	if numCur == size then
 		return
 	end
 	numCur = size
-	if number:SetFont(T.FONT_NUM, size, "OUTLINE") == false then
+	if number:SetFont(T.FONT_BODY, size, "OUTLINE") == false then
 		number:SetFont(T.FONT_FALLBACK, size, "OUTLINE")
 	end
 end
 local function SetNumber(text)
-	if not numBase then
-		NumFont(50)
-		number:SetText("0")
-		local w = number:GetStringWidth()
-		if w and w > 1 then
-			numBase = math.max(16, math.floor(50 * NUM_DIGIT_W / w + 0.5))
-		end
-	end
-	NumFont(numBase or 50)
+	NumFont(NUM_SIZE)
 	number:SetText(text)
 	local w = number:GetStringWidth()
 	if w and w > NUM_MAX_W then
-		NumFont(math.max(12, math.floor((numBase or 50) * NUM_MAX_W / w)))
+		NumFont(math.max(16, math.min(NUM_SIZE, math.floor(NUM_SIZE * NUM_MAX_W / w))))
 	end
 end
-local numberPop = T.Pop(number, 1.7, 0.3)
+-- Fade-only pops: a scale animation on text stretches an already-drawn image and leaves it blurry.
+local numberPop = T.FadePop(number, 0.3)
 local capBottom = T.Text(arena, 10, T.FONT_BODY, C.muted)
 capBottom:SetPoint("CENTER", 0, -40)
 local bust = T.Text(arena, 34, T.FONT_TITLE, C.red)
 bust:SetPoint("CENTER", 0, -70)
 bust:SetText("BUSTED")
 bust:Hide()
-local bustPop = T.Pop(bust, 2.4, 0.35)
+local bustPop = T.FadePop(bust, 0.35)
 local shake = T.Shake(main, 1.5)
 local thud = T.Shake(main, 0.5)
 
@@ -906,7 +897,10 @@ for i = 1, CHIP_COUNT do
 	chip.mark = T.Media(chip, "check", "ARTWORK")
 	chip.mark:SetSize(9, 9)
 	chip.mark:SetPoint("LEFT", 5, 0)
-	chip.pop = T.Pop(chip, 1.4, 0.25)
+	-- who rolled it, under the chip
+	chip.who = T.Text(chip, 8, T.FONT_BOLD, C.muted)
+	chip.who:SetPoint("TOP", chip, "BOTTOM", 0, -3)
+	chip.pop = T.FadePop(chip, 0.25)
 	chip:Hide()
 	chips[i] = chip
 end
@@ -966,7 +960,7 @@ overGlow:SetPoint("CENTER", overBand, "TOP", 0, -109)
 -- the reason line, then 24 of padding again at the bottom.
 local overTitle = T.Text(over, 46, T.FONT_TITLE, C.goldHi)
 overTitle:SetPoint("CENTER", overBand, "TOP", 0, -101)
-local overTitlePop = T.Pop(overTitle, 2.2, 0.4)
+local overTitlePop = T.FadePop(overTitle, 0.4)
 local overTitleDrop = T.SlideIn(overTitle, 0, -36, 0.32)
 -- Defeat art (TheVisionTM): cracked laurels framing the title. The texture is padded to 1024x512, so crop it.
 local overFlourish = T.Media(over, "defeat_flourish", "ARTWORK", 1)
@@ -1081,19 +1075,22 @@ local function UpdateChips(g)
 		if i <= shown then
 			local e = hist[n - shown + i]
 			chip.text:SetText(T.Num(e.value))
-			local col = e.who == "me" and C.gold or C.blue
-			if e.value == 1 then
-				col = C.red
-			end
+			-- your surviving rolls green, the opponent's light grey. A 1 is red when you rolled it and gold when
+			-- your opponent did, because that one is a win for you.
+			local lostRoll = e.value == 1
+			local endCol = e.who == "me" and C.red or C.gold
+			local col = lostRoll and endCol or (e.who == "me" and C.green or C.muted)
 			chip.border.SetColor(col[1], col[2], col[3], 0.7)
 			Colorize(chip.text, col)
-			if e.verified then
-				chip.mark:SetTexture(T.MEDIA .. "check")
-				chip.mark:SetVertexColor(C.green[1], C.green[2], C.green[3])
-			else
-				chip.mark:SetTexture(T.MEDIA .. "sync")
-				chip.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3])
+			chip.who:SetText(e.who == "me" and "YOU" or "THEM")
+			chip.who:SetTextColor(col[1], col[2], col[3], 0.85)
+			-- the mark (server check, or sync for remote rolls) takes the 1's colour too
+			local markCol = e.verified and C.green or C.gold
+			if lostRoll then
+				markCol = endCol
 			end
+			chip.mark:SetTexture(T.MEDIA .. (e.verified and "check" or "sync"))
+			chip.mark:SetVertexColor(markCol[1], markCol[2], markCol[3])
 			chip:ClearAllPoints()
 			chip:SetPoint("TOPLEFT", game, "TOP", -total / 2 + (i - 1) * 62, -298)
 			if not chip:IsShown() or chip.seq ~= n - shown + i then
@@ -1560,7 +1557,8 @@ prevBtn:SetPoint("TOPLEFT", 18, -12)
 local nextBtn = T.Button(view, ">", 24, 24, "ghost")
 nextBtn:SetPoint("LEFT", prevBtn, "RIGHT", 4, 0)
 local leagueName = T.Text(view, 24, T.FONT_TITLE, C.goldHi)
-leagueName:SetPoint("TOPLEFT", 78, -8)
+-- left-anchored on a fixed centre line, so a long name that shrinks to fit stays level with the buttons
+leagueName:SetPoint("LEFT", view, "TOPLEFT", 78, -21)
 local leagueSub = T.Text(view, 10, T.FONT_BODY, C.muted)
 leagueSub:SetPoint("TOPLEFT", 79, -36)
 
@@ -1759,7 +1757,8 @@ function RefreshLeague()
 		end
 	end
 	local totals = L.LeagueTotals(lg)
-	leagueName:SetText(lg.name)
+	-- room up to the INVITE TARGET button (600 - 18 - 64 - 6 - 54 - 6 - 116 = 336), less a gap
+	T.FitText(leagueName, lg.name, 336 - 78 - 10, T.FONT_TITLE, 24, "", 11)
 	leagueSub:SetText(("%d MEMBERS  ·  %d GAMES%s"):format(members, totals.games,
 		totals.points > 0 and ("  ·  " .. T.Amount(totals.points, "p") .. " WAGERED") or ""))
 

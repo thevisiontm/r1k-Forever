@@ -28,10 +28,10 @@ R1k tracks everything for you: the score, the points, who owes whom, and every g
 ### The game screen
 - A rolling dial counts down to each result as the die tumbles.
 - A **bust chance** meter shows your exact odds of rolling a 1 this turn.
-- A roll trail shows every number rolled so far in the round.
+- A **roll summary** shows every roll in the round, each labelled **YOU** or **THEM**. Your rolls are green and your opponent's are grey. The final 1 is red if you rolled it, and gold if your opponent did.
 - Big moments are called out: close calls, busts, and round and match wins.
 - Player cards show the round score, your record against this opponent, and the net points between you.
-- The result screen shows the loser's roll and the odds they had, for example "You rolled a 1 out of 4, a 25% chance."
+- The result screen (**VICTORY** or **YOU LOSE**) shows the losing roll and the odds it had, for example "You rolled a 1 out of 4, a 25% chance."
 
 ### Play with or without a group
 - **Grouped (recommended):** rolls use WoW's own `/roll`, and R1k checks every result against the server's roll message. Neither player can fake a roll.
@@ -107,8 +107,6 @@ Then **fully restart the game** the first time (WoW only loads new textures and 
 
 ---
 
----
-
 ## Repository layout
 
 The repository root is the addon folder.
@@ -123,10 +121,11 @@ The repository root is the addon folder.
 | `Theme.lua` | Visual style: fonts, colours, buttons, tabs, animation helpers |
 | `Cards.lua` | Popup cards for challenges, counter-offers, league invites and settle requests |
 | `UI.lua` | The main window (Play, League, Ledger, History and Help pages) and slash commands |
-| `Media/` | Textures (`.tga`) and bundled fonts |
-| `tools/make_media.py` | Python script that generates the textures. It needs Pillow and the original source art, which is not included in this repository. |
-| `.pkgmeta` | CurseForge packager settings |
+| `Media/` | Textures (`.tga`) and the Cinzel title font |
+| `Media/Screenshots/` | Gallery images for this page and CurseForge. Not included in the addon download. |
+| `.pkgmeta` | CurseForge packager settings: package name, changelog, files left out of the zip |
 | `CHANGELOG.md` | Release notes, used as the CurseForge changelog |
+| `LICENSE` | MIT License. Shipped inside the addon download, as the MIT License requires. |
 
 The addon is written in Lua 5.1 against the WoW Forever addon API (Interface 16001).
 
@@ -146,6 +145,6 @@ Bug reports and pull requests are welcome. Please include screenshots for UI iss
 
 R1k is released under the [MIT License](LICENSE). Copyright (c) 2026 TheVisionTM.
 
-The bundled fonts are not covered by the MIT License. **Cinzel** and **Barlow Condensed** are licensed under the SIL Open Font License 1.1; see [`Media/Fonts/LICENSE-OFL.txt`](Media/Fonts/LICENSE-OFL.txt).
+The bundled title font, **Cinzel**, is not covered by the MIT License. It is licensed under the SIL Open Font License 1.1; see [`Media/Fonts/LICENSE-OFL.txt`](Media/Fonts/LICENSE-OFL.txt). All other text uses the game's own font.
 
 World of Warcraft is a trademark of Blizzard Entertainment. This project is not affiliated with or endorsed by Blizzard.

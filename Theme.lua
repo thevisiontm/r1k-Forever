@@ -9,67 +9,16 @@ T.MEDIA = "Interface\\AddOns\\Rand1000\\Media\\"
 T.WHITE = "Interface\\Buttons\\WHITE8X8"
 -- Fonts. Body text, labels, buttons and tabs use the game's own UI font (STANDARD_TEXT_FONT, Friz Quadrata
 -- in English clients), the same "Game font" Polestar uses; it also covers every client language.
--- Cinzel (SIL Open Font License, see Media\Fonts\LICENSE-OFL.txt) stays for titles; Barlow Condensed Bold
--- only for the big roll number. Friz Quadrata is the fallback if a bundled file will not load.
+-- Cinzel (SIL Open Font License, see Media\Fonts\LICENSE-OFL.txt) is the title font. Friz Quadrata is the
+-- fallback if a font will not load.
 T.FONT_TITLE = T.MEDIA .. "Fonts\\Cinzel-Bold.ttf"
 T.FONT_BODY = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 T.FONT_BOLD = T.FONT_BODY
-T.FONT_NUM = T.MEDIA .. "Fonts\\BarlowCondensed-Bold.ttf"
-T.FONT_NARROW = "Fonts\\ARIALN.TTF"
 T.FONT_FALLBACK = "Fonts\\FRIZQT__.TTF"
-
--- Barlow Condensed (big numbers) is smaller at the same size, so its sizes map up a step.
-local function BarlowSize(n)
-	if n <= 9 then
-		return 11
-	elseif n <= 11 then
-		return 12
-	elseif n <= 13 then
-		return 14
-	elseif n <= 15 then
-		return 16
-	elseif n <= 18 then
-		return 19
-	elseif n <= 22 then
-		return 22
-	end
-	return math.floor(n * 1.08 + 0.5)
-end
-
--- The client does not always draw a bundled font at the point size asked for, so a bundled body font is
--- measured once: ZERO_EM is how many em ten "0"s should be. The game's own font needs no correction.
-local ZERO_EM = {}
-local fix = {}
-local function SizeFix(font)
-	if fix[font] then
-		return fix[font]
-	end
-	if not ZERO_EM[font] then
-		return 1
-	end
-	local probe = UIParent and UIParent:CreateFontString(nil, "BACKGROUND")
-	if not probe then
-		return 1
-	end
-	probe:Hide()
-	if probe:SetFont(font, 20, "") == false then
-		fix[font] = 1
-		return 1
-	end
-	probe:SetText("0000000000")
-	local w = probe:GetStringWidth()
-	if not w or w < 1 then
-		return 1 -- not measurable yet; try again next time
-	end
-	fix[font] = math.min(2, math.max(0.5, (ZERO_EM[font] * 20) / w))
-	return fix[font]
-end
 
 local function ScaledSize(font, size)
 	size = size or 12
-	if font == T.FONT_NUM then
-		return BarlowSize(size)
-	elseif font == T.FONT_TITLE then
+	if font == T.FONT_TITLE then
 		return math.max(11, math.floor(size * 0.9 + 0.5))
 	elseif font == T.FONT_BODY or font == T.FONT_BOLD then
 		-- small text is lifted so nothing renders below about 11px
@@ -80,7 +29,7 @@ local function ScaledSize(font, size)
 		else
 			size = size + 1
 		end
-		return math.max(10, math.floor(size * SizeFix(font) + 0.5))
+		return size
 	end
 	return size
 end
@@ -304,6 +253,22 @@ function T.Text(parent, size, font, color, flags, layer)
 	return fs
 end
 
+-- Set text and shrink its font until it fits maxW (never below minSize), so long text never spills out.
+function T.FitText(fs, text, maxW, font, size, flags, minSize)
+	local cur = ScaledSize(font, size)
+	local floor = math.min(cur, minSize or 9)
+	fs:SetText(text)
+	if fs:SetFont(font, cur, flags or "") == false then
+		fs:SetFont(T.FONT_FALLBACK, cur, flags or "")
+	end
+	while cur > floor and (fs:GetStringWidth() or 0) > maxW do
+		cur = cur - 1
+		if fs:SetFont(font, cur, flags or "") == false then
+			fs:SetFont(T.FONT_FALLBACK, cur, flags or "")
+		end
+	end
+end
+
 function T.Label(parent, text, color)
 	local fs = T.Text(parent, 9, T.FONT_BODY, color or C.muted)
 	fs:SetText(text)
@@ -350,6 +315,17 @@ function T.Pop(region, fromScale, duration)
 	a:SetFromAlpha(0.2)
 	a:SetToAlpha(1)
 	a:SetDuration((duration or 0.28) * 0.7)
+	return ag
+end
+
+-- A pop for text: fade up from faint, no scaling.
+function T.FadePop(region, duration)
+	local ag = region:CreateAnimationGroup()
+	local a = ag:CreateAnimation("Alpha")
+	a:SetFromAlpha(0.15)
+	a:SetToAlpha(1)
+	a:SetDuration(duration or 0.28)
+	a:SetSmoothing("OUT")
 	return ag
 end
 

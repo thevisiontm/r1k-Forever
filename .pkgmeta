@@ -5,5 +5,5 @@ package-as: Rand1000
 manual-changelog: CHANGELOG.md
 
 ignore:
-  - tools
   - README.md
+  - Media/Screenshots
