@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: R1k
+## Notes: Death roll with friends: wager points, leagues, leaderboards and a ledger of who owes whom. Every roll is checked against the server. /r1k
+## Author: GamesWithFriends
+## Version: 2.1.0
+## IconTexture: Interface\AddOns\Rand1000\Media\icon
+## AddonCompartmentFunc: Rand1000_Toggle
+## SavedVariables: Rand1000DB
+
+Core.lua
+Hash.lua
+Theme.lua
+Ledger.lua
+Game.lua
+Cards.lua
+UI.lua
