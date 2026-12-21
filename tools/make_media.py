@@ -1,4 +1,4 @@
-"""Generate Rand1000's textures (32-bit TGA, power-of-two sizes) into Rand1000/Media.
+"""Generate Rand1000's textures (32-bit TGA, power-of-two sizes) into Media.
 
 Run: C:/Python312/python -I tools/make_media.py
 Everything is drawn 4x larger and scaled down for smooth edges. White shapes are tinted in game with
@@ -10,7 +10,7 @@ import sys
 
 from PIL import Image, ImageDraw, ImageFilter
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Rand1000", "Media")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Media")
 SS = 4  # supersampling
 
 
@@ -435,8 +435,8 @@ def main():
 
 
 # ---------------------------------------------------------------------------
-# The user's art. Logo: Rand1000/Media/R1k-Logos/R1k (LOGO = "Condor" bold or "Pandion" script).
-# Die: Rand1000/Media/Death-Dice. Run: python -I tools/make_media.py user_art
+# The user's art. Logo: Media/R1k-Logos/R1k (LOGO = "Condor" bold or "Pandion" script).
+# Die: Media/Death-Dice. Run: python -I tools/make_media.py user_art
 # ---------------------------------------------------------------------------
 ART = os.path.join(OUT, "Death-Dice")
 ART_LOGO = os.path.join(OUT, "R1k-Logos", "R1k")

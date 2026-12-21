@@ -88,12 +88,15 @@ You can also open R1k from the addon compartment button next to the minimap.
 
 ## Installation
 
-1. Download this repository: **Code → Download ZIP**, or `git clone` it.
-2. Copy the **`Rand1000`** folder into your AddOns folder:
-   `World of Warcraft\_forever_\Interface\AddOns\Rand1000\`
-   The folder must be named `Rand1000` so that it matches `Rand1000.toc`.
-3. **Fully restart the game.** A `/reload` is not enough the first time, because WoW only loads new texture and font files at startup.
-4. Type `/r1k` in game to open the window.
+**From CurseForge (recommended):** install R1k with the CurseForge app, or download the zip and extract the `Rand1000` folder into
+`World of Warcraft\_forever_\Interface\AddOns\`.
+
+**From this repository:**
+1. Download the repository (**Code → Download ZIP**) or `git clone` it.
+2. Put the files in a folder named **`Rand1000`** inside `Interface\AddOns\`, so that the path is `AddOns\Rand1000\Rand1000.toc`. The folder name must match the `.toc`.
+3. A copy straight from git shows its version as "dev". CurseForge builds show the release number.
+
+Then **fully restart the game** the first time (WoW only loads new textures and fonts at startup) and type `/r1k`.
 
 ---
 
@@ -108,20 +111,28 @@ You can also open R1k from the addon compartment button next to the minimap.
 
 ## Repository layout
 
+The repository root is the addon folder.
+
 | Path | Contents |
 |---|---|
-| `Rand1000/Rand1000.toc` | Addon manifest (Interface 16001, load order, saved variables) |
-| `Rand1000/Core.lua` | Shared helpers, player names, roll parsing, addon messaging |
-| `Rand1000/Hash.lua` | SHA-256 and the lock-in (commit-reveal) helpers for remote rolls |
-| `Rand1000/Ledger.lua` | Game and settlement records, balances, stats, leagues and league sync |
-| `Rand1000/Game.lua` | Match engine: challenges, turns, roll checking, timers, best-of scoring |
-| `Rand1000/Theme.lua` | Visual style: fonts, colours, buttons, tabs, animation helpers |
-| `Rand1000/Cards.lua` | Popup cards for challenges, counter-offers, league invites and settle requests |
-| `Rand1000/UI.lua` | The main window (Play, League, Ledger, History and Help pages) and slash commands |
-| `Rand1000/Media/` | Textures (`.tga`) and bundled fonts |
+| `Rand1000.toc` | Addon manifest (Interface 16001, load order, saved variables) |
+| `Core.lua` | Shared helpers, player names, roll parsing, addon messaging |
+| `Hash.lua` | SHA-256 and the lock-in (commit-reveal) helpers for remote rolls |
+| `Ledger.lua` | Game and settlement records, balances, stats, leagues and league sync |
+| `Game.lua` | Match engine: challenges, turns, roll checking, timers, best-of scoring |
+| `Theme.lua` | Visual style: fonts, colours, buttons, tabs, animation helpers |
+| `Cards.lua` | Popup cards for challenges, counter-offers, league invites and settle requests |
+| `UI.lua` | The main window (Play, League, Ledger, History and Help pages) and slash commands |
+| `Media/` | Textures (`.tga`) and bundled fonts |
 | `tools/make_media.py` | Python script that generates the textures. It needs Pillow and the original source art, which is not included in this repository. |
+| `.pkgmeta` | CurseForge packager settings |
+| `CHANGELOG.md` | Release notes, used as the CurseForge changelog |
 
 The addon is written in Lua 5.1 against the WoW Forever addon API (Interface 16001).
+
+## Releases
+
+Releases are built automatically by the CurseForge packager. Pushing a tag such as `v2.1.0` publishes a release; a tag containing `beta` or `alpha` publishes that release type. The packager writes the tag into the `.toc` version and uses `CHANGELOG.md` as the changelog.
 
 ---
 
@@ -135,6 +146,6 @@ Bug reports and pull requests are welcome. Please include screenshots for UI iss
 
 R1k is released under the [MIT License](LICENSE). Copyright (c) 2026 TheVisionTM.
 
-The bundled fonts are not covered by the MIT License. **Cinzel** and **Barlow Condensed** are licensed under the SIL Open Font License 1.1; see [`Rand1000/Media/Fonts/LICENSE-OFL.txt`](Rand1000/Media/Fonts/LICENSE-OFL.txt).
+The bundled fonts are not covered by the MIT License. **Cinzel** and **Barlow Condensed** are licensed under the SIL Open Font License 1.1; see [`Media/Fonts/LICENSE-OFL.txt`](Media/Fonts/LICENSE-OFL.txt).
 
 World of Warcraft is a trademark of Blizzard Entertainment. This project is not affiliated with or endorsed by Blizzard.

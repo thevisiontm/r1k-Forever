@@ -1,0 +1,9 @@
+# CurseForge packager settings. The zip contains one folder named Rand1000,
+# which must match Rand1000.toc.
+package-as: Rand1000
+
+manual-changelog: CHANGELOG.md
+
+ignore:
+  - tools
+  - README.md

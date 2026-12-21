@@ -160,7 +160,17 @@ footer:SetPoint("LEFT", footerIcon, "RIGHT", 6, 0)
 footer:SetText("Every roll is checked against the server's own roll message")
 local footerRight = T.Text(main, 9, T.FONT_BODY, C.dim)
 footerRight:SetPoint("BOTTOMRIGHT", -36, 10)
-footerRight:SetText("/r1k  ·  v2.0")
+do
+	-- The packager writes the release tag into the .toc; a copy straight from git still has the placeholder.
+	local getMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+	local version = getMeta and getMeta("Rand1000", "Version")
+	if type(version) ~= "string" or version == "" or version:find("@", 1, true) then
+		version = "dev"
+	elseif not version:find("^[vV]") then
+		version = "v" .. version
+	end
+	footerRight:SetText("/r1k  ·  " .. version)
+end
 
 local pages = {}
 local PAGE_ORDER = { "play", "league", "ledger", "history" }
