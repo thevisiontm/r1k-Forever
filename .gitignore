@@ -6,5 +6,3 @@ Media/Death-Dice/
 Media/*.zip
 Media/*.png
 
-# Source fonts the bundled ones were made from.
-/RobotoCondensed-*VariableFont_wght.ttf

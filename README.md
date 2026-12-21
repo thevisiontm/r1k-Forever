@@ -146,6 +146,6 @@ Bug reports and pull requests are welcome. Please include screenshots for UI iss
 
 R1k is released under the [MIT License](LICENSE). Copyright (c) 2026 TheVisionTM.
 
-The bundled fonts are not covered by the MIT License. **Cinzel** and **Barlow Condensed** are licensed under the SIL Open Font License 1.1; see [`Media/Fonts/LICENSE-OFL.txt`](Media/Fonts/LICENSE-OFL.txt). **Roboto Condensed** (Medium and SemiBold static instances) is licensed under the Apache License 2.0; see [`Media/Fonts/LICENSE-Roboto.txt`](Media/Fonts/LICENSE-Roboto.txt).
+The bundled fonts are not covered by the MIT License. **Cinzel** and **Barlow Condensed** are licensed under the SIL Open Font License 1.1; see [`Media/Fonts/LICENSE-OFL.txt`](Media/Fonts/LICENSE-OFL.txt).
 
 World of Warcraft is a trademark of Blizzard Entertainment. This project is not affiliated with or endorsed by Blizzard.

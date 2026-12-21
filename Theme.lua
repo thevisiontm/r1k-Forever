@@ -7,13 +7,13 @@ ns.T = T
 
 T.MEDIA = "Interface\\AddOns\\Rand1000\\Media\\"
 T.WHITE = "Interface\\Buttons\\WHITE8X8"
--- Fonts. Body text uses Roboto Condensed Medium; labels, buttons and tabs use Roboto Condensed SemiBold
--- (static instances cut from the variable font; Apache 2.0, see Media\Fonts\LICENSE-Roboto.txt).
+-- Fonts. Body text, labels, buttons and tabs use the game's own UI font (STANDARD_TEXT_FONT, Friz Quadrata
+-- in English clients), the same "Game font" Polestar uses; it also covers every client language.
 -- Cinzel (SIL Open Font License, see Media\Fonts\LICENSE-OFL.txt) stays for titles; Barlow Condensed Bold
 -- only for the big roll number. Friz Quadrata is the fallback if a bundled file will not load.
 T.FONT_TITLE = T.MEDIA .. "Fonts\\Cinzel-Bold.ttf"
-T.FONT_BODY = T.MEDIA .. "Fonts\\RobotoCondensed-Medium.ttf"
-T.FONT_BOLD = T.MEDIA .. "Fonts\\RobotoCondensed-SemiBold.ttf"
+T.FONT_BODY = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+T.FONT_BOLD = T.FONT_BODY
 T.FONT_NUM = T.MEDIA .. "Fonts\\BarlowCondensed-Bold.ttf"
 T.FONT_NARROW = "Fonts\\ARIALN.TTF"
 T.FONT_FALLBACK = "Fonts\\FRIZQT__.TTF"
@@ -36,15 +36,16 @@ local function BarlowSize(n)
 	return math.floor(n * 1.08 + 0.5)
 end
 
--- The client does not always draw a bundled font at the point size asked for, so measure each body font once:
--- ten "0"s are 5.00 em wide in Roboto Condensed Medium (5.03 in SemiBold). The ratio between that and what
--- the client reports corrects every size in that font.
+-- The client does not always draw a bundled font at the point size asked for, so a bundled body font is
+-- measured once: ZERO_EM is how many em ten "0"s should be. The game's own font needs no correction.
 local ZERO_EM = {}
 local fix = {}
-ZERO_EM[T.FONT_BODY], ZERO_EM[T.FONT_BOLD] = 5.00, 5.03
 local function SizeFix(font)
 	if fix[font] then
 		return fix[font]
+	end
+	if not ZERO_EM[font] then
+		return 1
 	end
 	local probe = UIParent and UIParent:CreateFontString(nil, "BACKGROUND")
 	if not probe then

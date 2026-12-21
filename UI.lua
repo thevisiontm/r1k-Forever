@@ -4,7 +4,7 @@ local _, ns = ...
 local T = ns.T
 local C = T.C
 
-local W, H = 600, 520
+local W, H = 600, 566
 local CONTENT_TOP = -92
 
 local L -- ns.Ledger, set at load
@@ -279,7 +279,7 @@ idle:SetAllPoints()
 
 local cc = T.Panel(idle, { 1, 1, 1, 0.025 }, C.line)
 cc:SetPoint("TOPLEFT", 18, -10)
-cc:SetSize(340, 350)
+cc:SetSize(340, 396)
 SectionTitle(cc, "NEW CHALLENGE", 16, -16)
 
 local practiceBtn = T.Button(cc, "PRACTICE", 84, 22, "ghost", nil, 9) -- click handler set below the inputs
@@ -317,7 +317,7 @@ stakesLabel:SetPoint("TOPLEFT", 16, -152)
 unitSeg = T.Segmented(cc, {
 	{ text = "POINTS", value = "p" },
 	{ text = "FRIENDLY", value = "f" },
-}, 128, 24, function(v)
+}, 308, 24, function(v)
 	if v == "f" then
 		wagerInput:SetText("")
 		wagerInput:Disable()
@@ -333,17 +333,17 @@ end)
 unitSeg:SetPoint("TOPLEFT", 16, -166)
 
 local timerLabel = T.Label(cc, "TURN TIMER  ·  MISS IT = LOSS")
-timerLabel:SetPoint("TOPLEFT", 152, -152)
+timerLabel:SetPoint("TOPLEFT", 16, -198)
 local timerOptions = {}
 for _, t in ipairs(ns.TIMEOUTS) do
 	timerOptions[#timerOptions + 1] = { text = ns.TimerLabel(t), value = t }
 end
-timerSeg = T.Segmented(cc, timerOptions, 172, 24, function(v)
+timerSeg = T.Segmented(cc, timerOptions, 308, 24, function(v)
 	if ns.db then
 		ns.db.timeout = v
 	end
 end)
-timerSeg:SetPoint("TOPLEFT", 152, -166)
+timerSeg:SetPoint("TOPLEFT", 16, -212)
 
 function ChallengeUnit()
 	if UnitExists("target") and UnitIsPlayer("target") and not UnitIsUnit("target", "player")
@@ -380,7 +380,7 @@ challengeGlow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.25)
 local challengeBtn = T.Button(cc, "CHALLENGE", 308, 40, "gold", function()
 	ns.Challenge(ChallengeUnit() or "target", CurrentOptions())
 end, 16)
-challengeBtn:SetPoint("TOPLEFT", 16, -200)
+challengeBtn:SetPoint("TOPLEFT", 16, -246)
 
 local matchHint = T.Text(cc, 9, T.FONT_BODY, C.muted)
 matchHint:SetPoint("TOP", challengeBtn, "BOTTOM", 0, -6)
@@ -400,14 +400,14 @@ practiceBtn:SetScript("OnClick", function()
 end)
 
 local div = T.Solid(cc, C.line, "ARTWORK")
-div:SetPoint("TOPLEFT", 16, -270)
-div:SetPoint("TOPRIGHT", -16, -270)
+div:SetPoint("TOPLEFT", 16, -316)
+div:SetPoint("TOPRIGHT", -16, -316)
 div:SetHeight(1)
 
 local inviteLabel = T.Label(cc, "CHALLENGE BY NAME  ·  FRIENDS & GUILD")
-inviteLabel:SetPoint("TOPLEFT", 16, -280)
+inviteLabel:SetPoint("TOPLEFT", 16, -326)
 local nameInput = T.Input(cc, 160, 28, false, 64, "Start typing a name")
-nameInput:SetPoint("TOPLEFT", 16, -294)
+nameInput:SetPoint("TOPLEFT", 16, -340)
 local inviteBtn = T.Button(cc, "GROUP", 70, 28, "ghost", function()
 	ns.InviteByName(nameInput:GetText(), CurrentOptions())
 end)
@@ -432,10 +432,10 @@ ButtonTip(inviteBtn, "Group and challenge", "Invites them to your group; the cha
 ButtonTip(remoteBtn, "Remote challenge", "Plays without a group, by whisper. Rolls are made by both addons together "
 	.. "and cannot be changed by either player, but only grouped /roll is checked by the WoW server.")
 local modeNote = T.Text(cc, 9, T.FONT_BODY, C.muted)
-modeNote:SetPoint("TOPLEFT", 16, -328)
+modeNote:SetPoint("TOPLEFT", 16, -374)
 modeNote:SetWidth(308)
 modeNote:SetJustifyH("LEFT")
-modeNote:SetText(("%s server-checked rolls.  %s no group needed.")
+modeNote:SetText(("%s server-checked.   %s no group needed.")
 	:format(T.Color("GROUP:", C.green), T.Color("REMOTE:", C.blue)))
 
 -- ---------- name autocomplete: friends, Battle.net friends in this game, guild ----------
@@ -658,7 +658,7 @@ end)
 -- Record card
 local rc = T.Panel(idle, { 1, 1, 1, 0.025 }, C.line)
 rc:SetPoint("TOPRIGHT", -18, -10)
-rc:SetSize(206, 350)
+rc:SetSize(206, 396)
 SectionTitle(rc, "YOUR RECORD", 16, -16)
 
 local rcWL = T.Text(rc, 36, T.FONT_TITLE, C.text)
