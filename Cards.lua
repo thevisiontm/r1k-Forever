@@ -189,6 +189,7 @@ local function Present(c)
 	card:SetHeight(height)
 
 	card:Show()
+	T.RefreshFonts(card)
 	enter:Play()
 	iconGlowPulse:Play()
 	T.PlaySound(c.kind == "challenge" and "READY_CHECK" or "IG_PLAYER_INVITE")

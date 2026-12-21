@@ -5,3 +5,7 @@ Media/RAND-1K-Death-Dice/
 Media/Death-Dice/
 Media/*.zip
 Media/*.png
+
+# Source fonts the bundled ones were made from, and fonts not licensed for redistribution.
+/expressway*
+/RobotoCondensed-*VariableFont_wght.ttf

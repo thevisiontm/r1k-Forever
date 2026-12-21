@@ -294,7 +294,7 @@ local oppName = T.Text(cc, 15, T.FONT_BODY, C.text)
 oppName:SetPoint("TOPLEFT", 54, -60)
 oppName:SetWidth(270)
 oppName:SetJustifyH("LEFT")
-local oppHint = T.Text(cc, 10, T.FONT_BODY, C.muted)
+local oppHint = T.Text(cc, 12, T.FONT_BODY, C.text)
 oppHint:SetPoint("TOPLEFT", 54, -80)
 
 local startLabel = T.Label(cc, "START AT")
@@ -2357,18 +2357,10 @@ function ns.Toggle()
 	end
 end
 
--- Opening: the window grows in from 96% while it fades up, then the page cascades in.
+-- Opening: the window fades up, then the page cascades in. (No scale animation: text laid out while the window
+-- is scaled can stay drawn at that scale.)
 local openAnim = main:CreateAnimationGroup()
 do
-	local sc = openAnim:CreateAnimation("Scale")
-	if sc.SetScaleFrom then
-		sc:SetScaleFrom(0.96, 0.96)
-		sc:SetScaleTo(1, 1)
-	else
-		sc:SetScale(1, 1)
-	end
-	sc:SetDuration(0.2)
-	sc:SetSmoothing("OUT")
 	local fa = openAnim:CreateAnimation("Alpha")
 	fa:SetFromAlpha(0)
 	fa:SetToAlpha(1)
@@ -2377,6 +2369,7 @@ end
 
 main:SetScript("OnShow", function(self)
 	SnapToPixels(self)
+	T.RefreshFonts(self)
 	T.PlaySound("IG_CHARACTER_INFO_OPEN")
 	ns.Refresh()
 	openAnim:Stop()
@@ -2385,6 +2378,15 @@ main:SetScript("OnShow", function(self)
 		T.Enter(pages[currentPage])
 	end
 end)
+-- If the UI scale or resolution changes while the window is open, redraw its text at the new scale.
+for _, ev in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+	ns.On(ev, function()
+		if main:IsShown() then
+			SnapToPixels(main)
+			T.RefreshFonts(main)
+		end
+	end)
+end
 main:SetScript("OnHide", function()
 	T.PlaySound("IG_CHARACTER_INFO_CLOSE")
 end)

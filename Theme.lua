@@ -7,18 +7,18 @@ ns.T = T
 
 T.MEDIA = "Interface\\AddOns\\Rand1000\\Media\\"
 T.WHITE = "Interface\\Buttons\\WHITE8X8"
--- Bundled fonts (SIL Open Font License, see Media\Fonts\LICENSE-OFL.txt). Blizzard fonts are the fallback.
--- Body text, labels and buttons use WoW's own Friz Quadrata: it renders crisply at small sizes in game, where the
--- bundled condensed font came out thin. Cinzel stays for titles; Barlow Bold only for the big roll number.
+-- Fonts. Body text uses Roboto Condensed Medium; labels, buttons and tabs use Roboto Condensed SemiBold
+-- (static instances cut from the variable font; Apache 2.0, see Media\Fonts\LICENSE-Roboto.txt).
+-- Cinzel (SIL Open Font License, see Media\Fonts\LICENSE-OFL.txt) stays for titles; Barlow Condensed Bold
+-- only for the big roll number. Friz Quadrata is the fallback if a bundled file will not load.
 T.FONT_TITLE = T.MEDIA .. "Fonts\\Cinzel-Bold.ttf"
-T.FONT_BODY = "Fonts\\FRIZQT__.TTF"
-T.FONT_BOLD = "Fonts\\FRIZQT__.TTF"
+T.FONT_BODY = T.MEDIA .. "Fonts\\RobotoCondensed-Medium.ttf"
+T.FONT_BOLD = T.MEDIA .. "Fonts\\RobotoCondensed-SemiBold.ttf"
 T.FONT_NUM = T.MEDIA .. "Fonts\\BarlowCondensed-Bold.ttf"
 T.FONT_NARROW = "Fonts\\ARIALN.TTF"
 T.FONT_FALLBACK = "Fonts\\FRIZQT__.TTF"
 
--- Sizes are given in Friz Quadrata terms. Barlow Condensed (big numbers) is smaller at the same size, so its
--- sizes map up a step: 11, 12, 14, 16, 19, 22, then free.
+-- Barlow Condensed (big numbers) is smaller at the same size, so its sizes map up a step.
 local function BarlowSize(n)
 	if n <= 9 then
 		return 11
@@ -36,20 +36,50 @@ local function BarlowSize(n)
 	return math.floor(n * 1.08 + 0.5)
 end
 
+-- The client does not always draw a bundled font at the point size asked for, so measure each body font once:
+-- ten "0"s are 5.00 em wide in Roboto Condensed Medium (5.03 in SemiBold). The ratio between that and what
+-- the client reports corrects every size in that font.
+local ZERO_EM = {}
+local fix = {}
+ZERO_EM[T.FONT_BODY], ZERO_EM[T.FONT_BOLD] = 5.00, 5.03
+local function SizeFix(font)
+	if fix[font] then
+		return fix[font]
+	end
+	local probe = UIParent and UIParent:CreateFontString(nil, "BACKGROUND")
+	if not probe then
+		return 1
+	end
+	probe:Hide()
+	if probe:SetFont(font, 20, "") == false then
+		fix[font] = 1
+		return 1
+	end
+	probe:SetText("0000000000")
+	local w = probe:GetStringWidth()
+	if not w or w < 1 then
+		return 1 -- not measurable yet; try again next time
+	end
+	fix[font] = math.min(2, math.max(0.5, (ZERO_EM[font] * 20) / w))
+	return fix[font]
+end
+
 local function ScaledSize(font, size)
 	size = size or 12
 	if font == T.FONT_NUM then
 		return BarlowSize(size)
 	elseif font == T.FONT_TITLE then
 		return math.max(11, math.floor(size * 0.9 + 0.5))
-	elseif font == T.FONT_BODY then
-		-- Friz breaks up below about 11px in game, so small text is lifted to a readable size.
+	elseif font == T.FONT_BODY or font == T.FONT_BOLD then
+		-- small text is lifted so nothing renders below about 11px
 		if size <= 9 then
-			return 11
+			size = 11
 		elseif size <= 11 then
-			return 12
+			size = 12
+		else
+			size = size + 1
 		end
-		return size + 1
+		return math.max(10, math.floor(size * SizeFix(font) + 0.5))
 	end
 	return size
 end
@@ -60,7 +90,44 @@ function T.SetFont(fs, font, size, flags)
 	font = font or T.FONT_BODY
 	if fs:SetFont(font, ScaledSize(font, size), flags or "") == false then
 		fs:SetFont(T.FONT_FALLBACK, size or 12, flags or "")
+		-- WoW only picks up new font files at startup, so a /reload after an update can't load them.
+		if not T.fontWarned and font ~= T.FONT_FALLBACK then
+			T.fontWarned = true
+			if ns.Print then
+				ns.Print("Some of R1k's fonts could not load. Fully restart WoW (not /reload) to load them.")
+			end
+		end
 	end
+end
+
+-- Redraw every font string under a frame. WoW applies the UI scale after addons load, and text set up before
+-- that can stay drawn at the old scale: glyphs come out smaller than their spacing and look thin and spread out.
+-- Setting each font again makes the client draw it fresh at the current scale.
+local function RefreshFontsIn(frame, seen)
+	if type(frame) ~= "table" or seen[frame] then
+		return
+	end
+	seen[frame] = true
+	if frame.GetRegions then
+		for _, r in ipairs({ frame:GetRegions() }) do
+			if type(r) == "table" and r.GetObjectType and r:GetObjectType() == "FontString" then
+				local f, size, flags = r:GetFont()
+				if f and size and size > 0 then
+					r:SetFont(T.FONT_FALLBACK, size, flags or "")
+					r:SetFont(f, size, flags or "")
+				end
+			end
+		end
+	end
+	if frame.GetChildren then
+		for _, c in ipairs({ frame:GetChildren() }) do
+			RefreshFontsIn(c, seen)
+		end
+	end
+end
+
+function T.RefreshFonts(frame)
+	RefreshFontsIn(frame, {})
 end
 
 local C = {
@@ -230,7 +297,7 @@ function T.Text(parent, size, font, color, flags, layer)
 	T.SetFont(fs, font, size, flags)
 	color = color or C.text
 	fs:SetTextColor(color[1], color[2], color[3], color[4] or 1)
-	fs:SetShadowColor(0, 0, 0, 0.85)
+	fs:SetShadowColor(0, 0, 0, 0.6)
 	fs:SetShadowOffset(1, -1)
 	fs:SetWordWrap(false)
 	return fs
