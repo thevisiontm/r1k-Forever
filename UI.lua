@@ -1556,7 +1556,7 @@ local createDesc = T.Text(create, 12, T.FONT_BODY, C.muted)
 createDesc:SetPoint("TOP", 0, -166)
 createDesc:SetWidth(420)
 createDesc:SetWordWrap(true)
-createDesc:SetText("A league is your group of friends. Every game between members counts toward one leaderboard: wins, losses and points. It syncs on its own whenever members group up.")
+createDesc:SetText("A league is your group of friends. Games between members, played while both are in the league, count toward one leaderboard: wins, losses and points. It syncs on its own whenever members group up.")
 local leagueNameInput = T.Input(create, 240, 32, false, 24, "League name")
 leagueNameInput:SetPoint("TOP", -66, -230)
 local createBtn = T.Button(create, "CREATE", 124, 32, "gold", function()
@@ -2100,7 +2100,7 @@ function RefreshHistory()
 	local list
 	if historyMode == "league" then
 		local lg = SelectedLeague()
-		list = lg and L.History(L.MemberSet(lg, true)) or {}
+		list = lg and L.History(lg) or {}
 		histEmpty:SetText(lg and "No league games yet." or "Join a league to see its history.")
 	else
 		list = L.History()
@@ -2283,7 +2283,8 @@ HelpCallout("ROLL INTEGRITY",
 HelpHeading("POINTS, LEDGER AND LEAGUES")
 HelpPara(("Points are bookkeeping between friends, not gold. %s shows who owes whom and how far up or down you are; "
 	.. "SETTLE records a payment once both players confirm it. %s puts a group of friends on one leaderboard, which "
-	.. "syncs whenever members are grouped together. %s lists every match."):format(G("LEDGER"), G("LEAGUE"), G("HISTORY")))
+	.. "syncs whenever members are grouped together. Only games between members played while both were in the league "
+	.. "count there; games against anyone else stay in your own ledger. %s lists every match."):format(G("LEDGER"), G("LEAGUE"), G("HISTORY")))
 
 HelpHeading("PRACTICE")
 HelpPara(("Press %s on the PLAY tab to play a Training Dummy. Your rolls are real /rolls, the dummy's are simulated, and "

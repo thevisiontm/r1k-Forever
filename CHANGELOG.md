@@ -1,5 +1,10 @@
 # R1k changelog
 
+## v2.2.1
+
+- League stats now count only games between league members that were played while both players were in the league. Games against players outside the league, games from before someone joined, and games after someone left no longer show up in the league's leaderboard, totals, settle plan or history. Your own ledger still counts every game.
+- League members' join dates sync between members, so everyone's leaderboard agrees.
+
 ## v2.2.0
 
 - New TABLE tab. Watch matches between other players in your group live. Viewers check every roll against the server's roll message, just like the players.

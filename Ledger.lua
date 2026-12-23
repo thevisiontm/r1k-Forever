@@ -13,7 +13,9 @@
 --   NET   = what you won minus what you lost in games (are you UP or DOWN).
 --   OWED  = NET plus settlements (positive: others still owe you; negative: you still owe).
 --
--- Leagues are member lists. A league's stats use every record where both players are members.
+-- Leagues are member lists: { n = name, t = last change, j = joined, left = true once gone }. A league's stats use only
+-- records made while BOTH players were members (from the later join to the first leave). Games against outsiders, and
+-- games between two players from before they were both in the league, do not count.
 -- League sync: when league members are in a group together, their clients compare a digest of the league and send
 -- each other what is missing. This also restores data if SavedVariables are lost.
 
@@ -132,11 +134,11 @@ end
 -- ---------------------------------------------------------------------------
 -- Stats
 -- ---------------------------------------------------------------------------
--- inSet: optional { [guid] = true }; only records where both players are in it count.
-function L.Stats(guid, inSet)
+-- lg: optional league; only records that count for it (L.InLeague) are used.
+function L.Stats(guid, lg)
 	local s = { games = 0, wins = 0, losses = 0, netG = 0, netP = 0, owedG = 0, owedP = 0, streak = 0, best = 0, bigG = 0, bigP = 0, rolls = 0 }
 	for _, e in ipairs(L.Sorted()) do
-		if e.k == "G" and (e.w == guid or e.l == guid) and (not inSet or (inSet[e.w] and inSet[e.l])) then
+		if e.k == "G" and (e.w == guid or e.l == guid) and (not lg or L.InLeague(lg, e)) then
 			local won = e.w == guid
 			s.games = s.games + 1
 			s.rolls = s.rolls + (tonumber(e.r) or 0)
@@ -162,7 +164,7 @@ function L.Stats(guid, inSet)
 					s.bigP = e.a
 				end
 			end
-		elseif e.k == "S" and (not inSet or (inSet[e.f] and inSet[e.to])) then
+		elseif e.k == "S" and (not lg or L.InLeague(lg, e)) then
 			if e.f == guid then
 				s.owedG = s.owedG + e.g
 				s.owedP = s.owedP + e.p
@@ -231,8 +233,8 @@ function L.Opponents()
 	return list
 end
 
--- Records that involve me (or, with inSet, a league), newest first.
-function L.History(inSet)
+-- Records that involve me (or, with lg, that count for a league), newest first.
+function L.History(lg)
 	local me = L.Me()
 	local out = {}
 	local sorted = L.Sorted()
@@ -244,7 +246,7 @@ function L.History(inSet)
 		else
 			a, b = e.f, e.to
 		end
-		if (inSet and inSet[a] and inSet[b]) or (not inSet and (a == me or b == me)) then
+		if (lg and L.InLeague(lg, e)) or (not lg and (a == me or b == me)) then
 			out[#out + 1] = e
 		end
 	end
@@ -279,6 +281,36 @@ function L.MemberSet(lg, includeLeft)
 	return set
 end
 
+-- When a member joined. Records from before v2.2.1 have no j: a current member joined at t (t only changes on a
+-- join or a leave); for one who has left we cannot tell, so the league's start is used.
+local function Joined(lg, m)
+	if m.j then
+		return m.j
+	end
+	if not m.left then
+		return m.t
+	end
+	return lg.created or 0
+end
+
+-- Does record e (a game or a settlement) count for league lg? Both players must have been members when it happened.
+function L.InLeague(lg, e)
+	local a, b
+	if e.k == "G" then
+		a, b = e.w, e.l
+	else
+		a, b = e.f, e.to
+	end
+	local t = e.t or 0
+	for _, guid in ipairs({ a, b }) do
+		local m = guid and lg.members[guid]
+		if not m or t < Joined(lg, m) or (m.left and t > m.t) then
+			return false
+		end
+	end
+	return true
+end
+
 function L.CreateLeague(name)
 	local me = L.Me()
 	name = ns.Clean(name, 24):gsub("^%s+", ""):gsub("%s+$", "")
@@ -287,7 +319,7 @@ function L.CreateLeague(name)
 	end
 	local id = "L" .. tostring(ns.Now()) .. tostring(math.random(100, 999))
 	local lg = { id = id, name = name, owner = me, created = ns.Now(), members = {} }
-	lg.members[me] = { n = ns.DisplayName("player"), t = ns.Now() }
+	lg.members[me] = { n = ns.DisplayName("player"), t = ns.Now(), j = ns.Now() }
 	ns.db.leagues[id] = lg
 	L.SetName(me, ns.DisplayName("player"))
 	ns.Print(("League %s created. Invite friends from the League tab."):format(name))
@@ -295,12 +327,25 @@ function L.CreateLeague(name)
 	return lg
 end
 
-function L.SetMember(lg, guid, name, t, left)
+-- t: when this change happened; j: when they joined (nil: unknown).
+function L.SetMember(lg, guid, name, t, left, j)
 	local m = lg.members[guid]
 	if m and m.t >= t then
+		-- an older message can still tell us they joined earlier than we thought (e.g. the player who invited us)
+		if j and not left and not m.left and j < Joined(lg, m) then
+			m.j = j
+			return true
+		end
 		return false
 	end
-	lg.members[guid] = { n = ns.Clean(name, 48), t = t, left = left or nil }
+	if not j then
+		if left then
+			j = m and Joined(lg, m) or nil
+		else
+			j = (m and not m.left) and Joined(lg, m) or t
+		end
+	end
+	lg.members[guid] = { n = ns.Clean(name, 48), t = t, j = j, left = left or nil }
 	L.SetName(guid, name)
 	return true
 end
@@ -318,10 +363,9 @@ end
 
 -- Totals for a league header.
 function L.LeagueTotals(lg)
-	local set = L.MemberSet(lg, true)
 	local t = { games = 0, gold = 0, points = 0 }
 	for _, e in ipairs(L.Sorted()) do
-		if e.k == "G" and set[e.w] and set[e.l] then
+		if e.k == "G" and L.InLeague(lg, e) then
 			t.games = t.games + 1
 			if e.u == "g" then
 				t.gold = t.gold + e.a
@@ -334,11 +378,10 @@ function L.LeagueTotals(lg)
 end
 
 function L.Leaderboard(lg)
-	local set = L.MemberSet(lg, true)
 	local rows = {}
 	for guid, m in pairs(lg.members) do
 		if not m.left then
-			local s = L.Stats(guid, set)
+			local s = L.Stats(guid, lg)
 			s.guid = guid
 			s.name = m.n
 			rows[#rows + 1] = s
@@ -363,7 +406,7 @@ function L.SettlePlan(lg)
 	for _, unit in ipairs({ "p" }) do
 		local creditors, debtors = {}, {}
 		for guid in pairs(set) do
-			local s = L.Stats(guid, set)
+			local s = L.Stats(guid, lg)
 			local owed = unit == "g" and s.owedG or s.owedP
 			if owed > 0 then
 				creditors[#creditors + 1] = { guid = guid, amt = owed }
@@ -478,7 +521,7 @@ end
 function L.Digest(lg)
 	local d = 0
 	for guid, m in pairs(lg.members) do
-		d = (d + Hash(guid .. ":" .. m.t .. ":" .. (m.left and 1 or 0))) % 2147483647
+		d = (d + Hash(guid .. ":" .. m.t .. ":" .. (m.j or 0) .. ":" .. (m.left and 1 or 0))) % 2147483647
 	end
 	local set = L.MemberSet(lg, true)
 	for _, e in pairs(ns.db.entries) do
@@ -497,7 +540,7 @@ end
 
 function L.SendMembers(lg)
 	for guid, m in pairs(lg.members) do
-		ns.SendLater("LM", lg.id, guid, ns.Clean(m.n, 48), m.t, m.left and 1 or 0)
+		ns.SendLater("LM", lg.id, guid, ns.Clean(m.n, 48), m.t, m.left and 1 or 0, Joined(lg, m))
 	end
 end
 
@@ -553,7 +596,7 @@ ns.Handle.LH = function(sender, f)
 end
 
 ns.Handle.LM = function(sender, f)
-	local lid, guid, name, t, left = f[2], f[3], f[4], tonumber(f[5]), f[6] == "1"
+	local lid, guid, name, t, left, j = f[2], f[3], f[4], tonumber(f[5]), f[6] == "1", tonumber(f[7])
 	local lg = ns.db.leagues[lid]
 	local me = L.Me()
 	if not lg or not lg.members[me] or lg.members[me].left or not t or guid == "" then
@@ -562,7 +605,7 @@ ns.Handle.LM = function(sender, f)
 	if guid == me then
 		return -- only this client decides whether we are in the league
 	end
-	if L.SetMember(lg, guid, name, t, left) then
+	if L.SetMember(lg, guid, name, t, left, j) then
 		Changed()
 	end
 end
