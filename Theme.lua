@@ -266,7 +266,7 @@ function T.FitText(fs, text, maxW, font, size, flags, minSize)
 		if fs:SetFont(font, cur, flags or "") == false then
 			fs:SetFont(T.FONT_FALLBACK, cur, flags or "")
 		end
-	end
+	end	return (fs:GetStringWidth() or 0) <= maxW -- false: still too wide at the smallest size
 end
 
 function T.Label(parent, text, color)
@@ -716,6 +716,29 @@ function T.PlaySound(...)
 			return
 		end
 	end
+end
+
+-- Win/loss stings: our own mp3s on the Master channel (so they play with music off).
+-- Returns true if the file started; only one sting plays at a time.
+local stingHandle
+function T.StopSting()
+	if stingHandle and StopSound then
+		pcall(StopSound, stingHandle, 500)
+	end
+	stingHandle = nil
+end
+
+function T.PlaySting(file)
+	T.StopSting()
+	if not PlaySoundFile then
+		return false
+	end
+	local ok, willPlay, handle = pcall(PlaySoundFile, T.MEDIA .. file, "Master")
+	if ok and willPlay then
+		stingHandle = handle
+		return true
+	end
+	return false
 end
 
 -- ---------------------------------------------------------------------------

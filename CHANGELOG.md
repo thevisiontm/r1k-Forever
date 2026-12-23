@@ -1,5 +1,14 @@
 # R1k changelog
 
+## v2.2.0
+
+- New TABLE tab. Watch matches between other players in your group live. Viewers check every roll against the server's roll message, just like the players.
+- The table: a winner-stays queue for the whole group. One player starts it with their PLAY-tab terms, others JOIN the line, the first two play, the winner stays on and the loser goes to the back. Table matches start and accept by themselves. `/r1k table`, `/r1k join`, `/r1k leave`.
+- Win and loss music on the result screen (`/r1k sound` turns it off).
+- A finished match is no longer brought back as a stuck game after a restart or /reload.
+- History rows no longer run into the points column.
+- Header now reads "A WoW Forever Death Roll Dice Game".
+
 ## v2.1.1
 
 - The roll number in the dial uses the game font at a fixed size, so it stays centred and inside the ring (it could blow up past the ring after a rematch).

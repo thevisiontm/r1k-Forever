@@ -96,7 +96,7 @@ wordmark:SetPoint("TOPLEFT", 12, -3)
 
 local tagline = T.Text(main, 13, T.FONT_TITLE, C.goldDim)
 tagline:SetPoint("BOTTOMLEFT", wordmark, "BOTTOMRIGHT", 10, 13)
-tagline:SetText("A WoW Forever Death Dice game")
+tagline:SetText("A WoW Forever Death Roll Dice Game")
 tagline:SetTextColor(0.80, 0.64, 0.30)
 
 local closeBtn = T.CloseButton(main, function()
@@ -173,10 +173,10 @@ do
 end
 
 local pages = {}
-local PAGE_ORDER = { "play", "league", "ledger", "history" }
+local PAGE_ORDER = { "play", "table", "league", "ledger", "history" }
 local currentPage = "play"
 
-local tabs = T.Tabs(main, { "PLAY", "LEAGUE", "LEDGER", "HISTORY" }, function(i)
+local tabs = T.Tabs(main, { "PLAY", "TABLE", "LEAGUE", "LEDGER", "HISTORY" }, function(i)
 	currentPage = PAGE_ORDER[i]
 	for key, page in pairs(pages) do
 		if key == currentPage then
@@ -266,6 +266,13 @@ end
 local startInput, wagerInput, bestInput, unitSeg, timerSeg
 local ChallengeUnit, CurrentOptions, UpdateMatchHint
 local RefreshPlay, SelectedLeague, RefreshLeague, RefreshLedger, RefreshHistory
+
+-- What TableUI.lua (loaded after this file) needs to build the TABLE page.
+ns.UI = {
+	main = main, NewPage = NewPage, SectionTitle = SectionTitle, Colorize = Colorize,
+	ClassColor = function(unit) return ClassColor(ClassInfo(unit)) end, SetClassIcon = SetClassIcon,
+	CurrentOptions = function() return CurrentOptions and CurrentOptions() or {} end,
+}
 
 do
 -- ===========================================================================
@@ -1021,11 +1028,13 @@ overReason:SetPoint("CENTER", overBand, "TOP", 0, -187)
 local overEnter = T.SlideIn(over, 0, 0, 0.35)
 local rematchBtn = T.Button(over, "REMATCH", 160, 42, "gold", function()
 	over:Hide()
+	T.StopSting()
 	ns.Rematch()
 end, 15)
 rematchBtn:SetPoint("BOTTOM", -86, 8)
 local doneBtn = T.Button(over, "DONE", 160, 42, "ghost", function()
 	over:Hide()
+	T.StopSting()
 	ns.CloseGame()
 end, 15)
 doneBtn:SetPoint("BOTTOM", 86, 8)
@@ -1060,6 +1069,7 @@ local function UpdateDanger(g)
 	arenaGlow:SetVertexColor(col[1], col[2], col[3], 0.45)
 end
 
+local pendingOver = false -- the result screen is on its way (after the last roll's animation)
 local function Holding()
 	return anim.active or GetTime() < (anim.holdUntil or 0)
 end
@@ -1159,7 +1169,7 @@ local function FillPlayerCard(c, unit, isMe, g)
 	end
 end
 
-local function ShowOver(g)
+local function ShowOver(g, quiet)
 	local won = g.loser == "opp"
 	if not g.loser then
 		overTitle:SetText("VOID")
@@ -1171,13 +1181,21 @@ local function ShowOver(g)
 		Colorize(overTitle, C.goldHi)
 		overAmount:SetText(g.unit == "f" and "Bragging rights" or T.Amount(g.wager, g.unit, true, 18))
 		overGlow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.45)
-		T.PlaySound("LFG_REWARDS", "IG_QUEST_LIST_COMPLETE")
+		if quiet then
+			-- shown again without the music (the window was reopened on a finished match)
+		elseif ns.db.stings == false or not T.PlaySting("r1k-Win.mp3") then
+			T.PlaySound("LFG_REWARDS", "IG_QUEST_LIST_COMPLETE")
+		end
 	else
 		overTitle:SetText("YOU LOSE")
 		Colorize(overTitle, C.red)
 		overAmount:SetText(g.unit == "f" and "Better luck next time" or T.Amount(-g.wager, g.unit, true, 18))
 		overGlow:SetVertexColor(C.red[1], C.red[2], C.red[3], 0.4)
-		T.PlaySound("IG_QUEST_CANCEL")
+		if quiet then
+			-- no music when shown again
+		elseif ns.db.stings == false or not T.PlaySting("r1k-Loss.mp3") then
+			T.PlaySound("IG_QUEST_CANCEL")
+		end
 	end
 	overReason:SetText(g.reason or "")
 	if g.bestOf and g.bestOf > 1 and g.loser then
@@ -1323,6 +1341,10 @@ function RefreshPlay()
 			forfeitBtn:Hide()
 			rollGlow:Hide()
 			rollGlowPulse:Stop()
+			-- A finished match must always end on its result screen (with REMATCH and DONE), never a bare dial.
+			if not over:IsShown() and not Holding() and not pendingOver then
+				ShowOver(g, true)
+			end
 		end
 		return
 	end
@@ -1438,7 +1460,9 @@ function ns.OnRoll(g, entry)
 			Flash(C.red, 0.42, 0.85)
 			T.PlaySound("RAID_WARNING")
 			if g.state == "over" then
+				pendingOver = true
 				C_Timer.After(1.1, function()
+					pendingOver = false
 					if ns.game == g then
 						ShowOver(g)
 					end
@@ -1479,6 +1503,7 @@ end
 
 function ns.OnGameStart(g)
 	over:Hide()
+	T.StopSting()
 	anim.active = false
 	anim.holdUntil = 0
 	arena:SetScript("OnUpdate", nil)
@@ -1494,7 +1519,9 @@ function ns.OnGameOver(g)
 	-- A roll of 1 shows the result after its animation; forfeits and voids show it now.
 	local last = g.history[#g.history]
 	if not (last and last.value == 1 and main:IsShown() and currentPage == "play") then
+		pendingOver = true
 		C_Timer.After(0.1, function()
+			pendingOver = false
 			if ns.game == g then
 				ShowOver(g)
 			end
@@ -2010,7 +2037,24 @@ end)
 historySeg:SetPoint("TOPRIGHT", -18, -8)
 
 local HIST_ROWS = 12
+local HIST_AMOUNT_W = 96
+local HIST_DETAIL_R = 28 + HIST_AMOUNT_W + 12
+local HIST_ROW_W = 600 - 36
 local histRows = {}
+
+-- Fit a row: the name keeps up to 200 px; the details get the rest, dropping their least useful parts (one size for all rows).
+local function FitHistRow(r, parts)
+	r.main:SetWidth(0)
+	local mainW = math.min(math.ceil(r.main:GetStringWidth()), 200)
+	r.main:SetWidth(mainW + 2)
+	local maxW = HIST_ROW_W - HIST_DETAIL_R - (138 + mainW + 16)
+	for n = #parts, 1, -1 do
+		local text = table.concat(parts, "  ·  ", 1, n)
+		if T.FitText(r.detail, text, maxW, T.FONT_BODY, 10, "", 99) or n == 1 then
+			return
+		end
+	end
+end
 for i = 1, HIST_ROWS do
 	local r = CreateFrame("Frame", nil, history)
 	r:SetPoint("TOPLEFT", 18, -42 - (i - 1) * 27)
@@ -2027,12 +2071,17 @@ for i = 1, HIST_ROWS do
 	T.SetFont(r.pill.text, T.FONT_BODY, 10)
 	r.main = T.Text(r, 12, T.FONT_BODY, C.text)
 	r.main:SetPoint("LEFT", 138, 0)
-	r.main:SetWidth(230)
 	r.main:SetJustifyH("LEFT")
+	r.main:SetWordWrap(false)
+	-- the details sit right-aligned against a fixed points column, so they can never run into the points
 	r.detail = T.Text(r, 10, T.FONT_BODY, C.muted)
-	r.detail:SetPoint("LEFT", 372, 0)
+	r.detail:SetPoint("RIGHT", -HIST_DETAIL_R, 0)
+	r.detail:SetJustifyH("RIGHT")
+	r.detail:SetWordWrap(false)
 	r.amount = T.Text(r, 12, T.FONT_BODY, C.text)
 	r.amount:SetPoint("RIGHT", -28, 0)
+	r.amount:SetWidth(HIST_AMOUNT_W)
+	r.amount:SetJustifyH("RIGHT")
 	r.src = T.Tex(r, "ARTWORK")
 	r.src:SetSize(10, 10)
 	r.src:SetPoint("RIGHT", -10, 0)
@@ -2081,12 +2130,17 @@ function RefreshHistory()
 					r.main:SetText(("%s %s %s"):format(e.wn or "?", T.Color("beat", C.muted), e.ln or "?"))
 					r.amount:SetText(e.u == "f" and T.Color("friendly", C.dim) or T.Amount(e.a, e.u, false, 10))
 				end
-				if (e.bo or 1) > 1 then
-					r.detail:SetText(("%sBest of %d  ·  %s  ·  Rand %s  ·  %d rolls"):format(e.rm and "Remote  ·  " or "",
-						e.bo, e.sc or "?", T.Num(e.s or 0), e.r or 0))
-				else
-					r.detail:SetText(("%sRand %s  ·  %d rolls"):format(e.rm and "Remote  ·  " or "", T.Num(e.s or 0), e.r or 0))
+				local parts = {}
+				if e.rm then
+					parts[1] = "Remote"
 				end
+				if (e.bo or 1) > 1 then
+					parts[#parts + 1] = ("Best of %d"):format(e.bo)
+					parts[#parts + 1] = e.sc or "?"
+				end
+				parts[#parts + 1] = "Rand " .. T.Num(e.s or 0)
+				parts[#parts + 1] = ("%d rolls"):format(e.r or 0)
+				FitHistRow(r, parts)
 			else
 				r.pill.text:SetText("$")
 				r.pill:SetAccent(C.gold)
@@ -2096,8 +2150,8 @@ function RefreshHistory()
 				if e.p ~= 0 then
 					parts[#parts + 1] = T.Amount(math.abs(e.p), "p", false, 10)
 				end
-				r.detail:SetText("Settlement")
 				r.amount:SetText(table.concat(parts, " "))
+				FitHistRow(r, { "Settlement" })
 			end
 			if e.src == "self" then
 				r.src:SetTexture(T.MEDIA .. "check")
@@ -2235,6 +2289,14 @@ HelpHeading("PRACTICE")
 HelpPara(("Press %s on the PLAY tab to play a Training Dummy. Your rolls are real /rolls, the dummy's are simulated, and "
 	.. "nothing is recorded. It is the quickest way to check that the addon reads your rolls."):format(G("PRACTICE")))
 
+HelpHeading("WATCH AND THE TABLE")
+HelpPara(("%s shows matches between other players in your group as they happen. Viewers check every roll against the "
+	.. "server's roll message, just like the players, so what you watch is real.  To keep a game going for the whole "
+	.. "group, one player presses %s. Everyone who wants to play presses %s. The first two in line play; the winner "
+	.. "stays on, the loser goes to the back, and the next in line takes on the winner. Matches start by themselves "
+	.. "with the host's start number, wager, best-of and turn timer. A short turn timer keeps the line moving.")
+	:format(G("TABLE"), G("START TABLE"), G("JOIN")))
+
 HelpHeading("COMMANDS")
 HelpPara(table.concat({
 	G("/r1k") .. "  open or close the window",
@@ -2245,6 +2307,9 @@ HelpPara(table.concat({
 	G("/r1k test [start] [points] [bestof]") .. "  practice against the Training Dummy",
 	G("/r1k roll") .. "   " .. G("/r1k forfeit") .. "   " .. G("/r1k league <name>"),
 	G("/r1k trust") .. "  grouped only: accept rolls the server cannot confirm (off by default)",
+	G("/r1k table") .. "  watch live matches and see the table",
+	G("/r1k join") .. "   " .. G("/r1k leave") .. "  join or leave the table's line",
+	G("/r1k sound") .. "  turn the win/loss music on or off",
 }, "\n"), C.muted)
 
 local function LayoutHelp()
@@ -2327,6 +2392,10 @@ function ns.Refresh()
 		return
 	elseif currentPage == "play" then
 		RefreshPlay()
+	elseif currentPage == "table" then
+		if ns.RefreshTable then
+			ns.RefreshTable()
+		end
 	elseif currentPage == "league" then
 		RefreshLeague()
 	elseif currentPage == "ledger" then
@@ -2429,6 +2498,9 @@ local HELP = {
 	"/r1k forfeit - give up the current game",
 	"/r1k league <name> - start a league",
 	"/r1k trust - accept rolls the server cannot confirm (off by default; easier to cheat)",
+	"/r1k table - watch live matches in your group and see the table",
+	"/r1k join  /  /r1k leave - join or leave the group's table (winner stays on)",
+	"/r1k sound - turn the win/loss music on or off",
 }
 
 -- The key and the SLASH_ names must match exactly: SlashCmdList.RANDONEK <-> SLASH_RANDONEK1, SLASH_RANDONEK2.
@@ -2482,6 +2554,16 @@ SlashCmdList.RANDONEK = function(input)
 	elseif cmd == "trust" then
 		ns.db.trust = not ns.db.trust
 		ns.Print("Trust mode " .. (ns.db.trust and "ON: rolls the server cannot confirm are accepted." or "OFF: only server-confirmed rolls count."))
+	elseif cmd == "table" or cmd == "watch" then
+		ns.ShowFrame("table")
+	elseif cmd == "join" then
+		ns.JoinTable()
+		ns.ShowFrame("table")
+	elseif cmd == "leave" then
+		ns.LeaveTable()
+	elseif cmd == "sound" or cmd == "sounds" then
+		ns.db.stings = ns.db.stings == false
+		ns.Print("Win/loss music " .. (ns.db.stings and "ON." or "OFF (short game sounds instead)."))
 	elseif cmd == "debug" then
 		ns.debug = not ns.debug
 		ns.Print("Debug " .. (ns.debug and "on" or "off"))

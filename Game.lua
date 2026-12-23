@@ -264,6 +264,7 @@ local function NewMatch(id, opp, o)
 		need = ns.Need(o.bestOf),
 		timeout = o.timeout,
 		challengerIsMe = o.challengerIsMe,
+		tableTag = o.tableTag,  -- set when the group's table (Table.lua) made this match
 		round = 1,
 		score = { me = 0, opp = 0 },
 		turnStarted = ns.Now(),
@@ -282,6 +283,9 @@ local function NewMatch(id, opp, o)
 end
 
 local function Announce(g)
+	if ns.OnLiveBegin then
+		ns.OnLiveBegin(g)
+	end
 	if ns.ShowFrame then
 		ns.ShowFrame("play")
 	end
@@ -392,6 +396,9 @@ local function EndGame(loser, reason)
 	if g.remote then
 		SendMatchState(g)
 	end
+	if ns.OnLiveEnd then
+		ns.OnLiveEnd(g)
+	end
 	if ns.OnGameOver then
 		ns.OnGameOver(g)
 	end
@@ -444,6 +451,7 @@ local function ReadOptions(o)
 		wunit = wunit,
 		bestOf = ns.NormalizeBestOf(o.bestOf or ns.db.bestOf),
 		timeout = ns.NormalizeTimeout(o.timeout or ns.db.timeout),
+		tableTag = o.tableTag,
 	}
 end
 
@@ -495,7 +503,7 @@ function ns.Challenge(unit, opts)
 	local id = NewId()
 	o.id, o.unit, o.guid, o.sent = id, unit, guid, GetTime()
 	ns.outgoing = o
-	ns.Send("INV", ns.PROTOCOL, id, o.startMax, guid, myGUID, o.amount, o.wunit, o.bestOf, o.timeout)
+	ns.Send("INV", ns.PROTOCOL, id, o.startMax, guid, myGUID, o.amount, o.wunit, o.bestOf, o.timeout, o.tableTag or "")
 	ns.Print(("Challenge sent to %s: Rand %d, %s, for %s."):format(ns.DisplayName(unit), o.startMax, MatchText(o.bestOf),
 		WagerText(o.amount, o.wunit)))
 	ExpireOutgoing(id, INVITE_TIMEOUT)
@@ -640,7 +648,7 @@ end
 local function OptionsFromData(d, amount, wunit)
 	return {
 		startMax = d.startMax, amount = amount or d.amount, wunit = wunit or d.wunit,
-		bestOf = d.bestOf, timeout = d.timeout, challengerIsMe = false, remote = d.remote,
+		bestOf = d.bestOf, timeout = d.timeout, challengerIsMe = false, remote = d.remote, tableTag = d.tableTag,
 	}
 end
 
@@ -919,7 +927,11 @@ ns.RemoteTick = RemoteTick
 
 ns.On("PLAYER_LOGIN", function()
 	local g = ns.db and ns.db.game
-	if type(g) == "table" and g.id and not g.practice then
+	if type(g) == "table" and g.id and not g.practice and g.state ~= "playing" then
+		-- A finished match is not brought back: it is already in the history.
+		Archive(g)
+		ns.db.game = nil
+	elseif type(g) == "table" and g.id and not g.practice then
 		g.rolling = false
 		g.warnings = g.warnings or {}
 		g.claims = g.claims or {}
@@ -1020,7 +1032,7 @@ local function ReadTerms(f, first, data)
 	return data
 end
 
--- INV protocol id startMax targetGUID senderGUID amount unit bestOf timeout   (to the group)
+-- INV protocol id startMax targetGUID senderGUID amount unit bestOf timeout tableTag   (to the group)
 H.INV = function(sender, f)
 	local protocol, id, startMax, targetGUID, senderGUID = tonumber(f[2]), f[3], tonumber(f[4]), f[5], f[6]
 	if targetGUID ~= ns.UnitGUIDSafe("player") then
@@ -1044,7 +1056,12 @@ H.INV = function(sender, f)
 		return
 	end
 	local data = ReadTerms(f, 7, { id = id, guid = senderGUID, startMax = startMax })
+	data.tableTag = (f[11] and f[11] ~= "") and f[11] or nil
 	ns.incoming = data
+	if ns.TableAutoAccept and ns.TableAutoAccept(data, unit) then
+		ns.AcceptInvite(data) -- our turn at the group's table: we joined the line on these terms
+		return
+	end
 	ShowInviteCard(data, name)
 end
 

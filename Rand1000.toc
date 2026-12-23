@@ -12,5 +12,7 @@ Hash.lua
 Theme.lua
 Ledger.lua
 Game.lua
+Table.lua
 Cards.lua
 UI.lua
+TableUI.lua
