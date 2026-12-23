@@ -13,9 +13,11 @@
 --   NET   = what you won minus what you lost in games (are you UP or DOWN).
 --   OWED  = NET plus settlements (positive: others still owe you; negative: you still owe).
 --
--- Leagues are member lists: { n = name, t = last change, j = joined, left = true once gone }. A league's stats use only
--- records made while BOTH players were members (from the later join to the first leave). Games against outsiders, and
--- games between two players from before they were both in the league, do not count.
+-- Leagues are member lists: { n = name, t = last change, j = joined, left = true once gone, p = past stints }. p is a
+-- list of { j, l } (joined, left) for every earlier time in the league, so someone who leaves and comes back keeps the
+-- games from their first stint. A league's stats use only records made while BOTH players were members. Games against
+-- outsiders, and games from before both were in the league, do not count. Games against a member who has since left
+-- still count, and former members stay on the leaderboard (marked as left). You can be in any number of leagues.
 -- League sync: when league members are in a group together, their clients compare a digest of the league and send
 -- each other what is missing. This also restores data if SavedVariables are lost.
 
@@ -304,11 +306,68 @@ function L.InLeague(lg, e)
 	local t = e.t or 0
 	for _, guid in ipairs({ a, b }) do
 		local m = guid and lg.members[guid]
-		if not m or t < Joined(lg, m) or (m.left and t > m.t) then
+		if not m or not L.WasMember(lg, m, t) then
 			return false
 		end
 	end
 	return true
+end
+
+-- Was member m in league lg at time t (in their current stint or an earlier one)?
+function L.WasMember(lg, m, t)
+	if t >= Joined(lg, m) and not (m.left and t > m.t) then
+		return true
+	end
+	for _, s in ipairs(m.p or {}) do
+		if t >= s[1] and t <= s[2] then
+			return true
+		end
+	end
+	return false
+end
+
+-- Past stints as text for the LM message: "joined-left.joined-left".
+local function StintsText(m)
+	local parts = {}
+	for _, s in ipairs(m.p or {}) do
+		parts[#parts + 1] = s[1] .. "-" .. s[2]
+	end
+	return table.concat(parts, ".")
+end
+L.StintsText = StintsText
+
+-- Add stints we did not know about (from text or a list). Returns true if anything was added.
+local function MergeStints(m, list)
+	local added = false
+	for _, s in ipairs(list) do
+		local j, l = tonumber(s[1]), tonumber(s[2])
+		if j and l and l >= j then
+			local have = false
+			for _, o in ipairs(m.p or {}) do
+				if o[1] == j and o[2] == l then
+					have = true
+					break
+				end
+			end
+			if not have then
+				m.p = m.p or {}
+				m.p[#m.p + 1] = { j, l }
+				added = true
+			end
+		end
+	end
+	if added then
+		table.sort(m.p, function(x, y) return x[1] < y[1] end)
+	end
+	return added
+end
+
+function L.ParseStints(text)
+	local list = {}
+	for j, l in tostring(text or ""):gmatch("(%d+)%-(%d+)") do
+		list[#list + 1] = { j, l }
+	end
+	return list
 end
 
 function L.CreateLeague(name)
@@ -327,16 +386,26 @@ function L.CreateLeague(name)
 	return lg
 end
 
--- t: when this change happened; j: when they joined (nil: unknown).
-function L.SetMember(lg, guid, name, t, left, j)
+-- t: when this change happened; j: when they joined (nil: unknown); stints: earlier { j, l } stints we were told about.
+function L.SetMember(lg, guid, name, t, left, j, stints)
 	local m = lg.members[guid]
+	local merged = m and stints and MergeStints(m, stints) or false
 	if m and m.t >= t then
 		-- an older message can still tell us they joined earlier than we thought (e.g. the player who invited us)
 		if j and not left and not m.left and j < Joined(lg, m) then
 			m.j = j
 			return true
 		end
-		return false
+		return merged
+	end
+	local past = m and m.p or nil
+	if m and m.left and not left then
+		-- coming back: the stint that ended when they left stays in the league's books
+		past = past or {}
+		past[#past + 1] = { Joined(lg, m), m.t }
+		if j and j < m.t then
+			j = nil -- a join time from before they left belongs to the old stint
+		end
 	end
 	if not j then
 		if left then
@@ -345,7 +414,10 @@ function L.SetMember(lg, guid, name, t, left, j)
 			j = (m and not m.left) and Joined(lg, m) or t
 		end
 	end
-	lg.members[guid] = { n = ns.Clean(name, 48), t = t, j = j, left = left or nil }
+	lg.members[guid] = { n = ns.Clean(name, 48), t = t, j = j, left = left or nil, p = past }
+	if stints then
+		MergeStints(lg.members[guid], stints)
+	end
 	L.SetName(guid, name)
 	return true
 end
@@ -380,10 +452,12 @@ end
 function L.Leaderboard(lg)
 	local rows = {}
 	for guid, m in pairs(lg.members) do
-		if not m.left then
-			local s = L.Stats(guid, lg)
+		local s = L.Stats(guid, lg)
+		-- someone who has left stays on the board while their games count here
+		if not m.left or s.games > 0 then
 			s.guid = guid
 			s.name = m.n
+			s.left = m.left
 			rows[#rows + 1] = s
 		end
 	end
@@ -521,7 +595,8 @@ end
 function L.Digest(lg)
 	local d = 0
 	for guid, m in pairs(lg.members) do
-		d = (d + Hash(guid .. ":" .. m.t .. ":" .. (m.j or 0) .. ":" .. (m.left and 1 or 0))) % 2147483647
+		local st = StintsText(m)
+		d = (d + Hash(guid .. ":" .. m.t .. ":" .. (m.j or 0) .. ":" .. (m.left and 1 or 0) .. (st ~= "" and (":" .. st) or ""))) % 2147483647
 	end
 	local set = L.MemberSet(lg, true)
 	for _, e in pairs(ns.db.entries) do
@@ -540,7 +615,7 @@ end
 
 function L.SendMembers(lg)
 	for guid, m in pairs(lg.members) do
-		ns.SendLater("LM", lg.id, guid, ns.Clean(m.n, 48), m.t, m.left and 1 or 0, Joined(lg, m))
+		ns.SendLater("LM", lg.id, guid, ns.Clean(m.n, 48), m.t, m.left and 1 or 0, Joined(lg, m), StintsText(m))
 	end
 end
 
@@ -596,7 +671,7 @@ ns.Handle.LH = function(sender, f)
 end
 
 ns.Handle.LM = function(sender, f)
-	local lid, guid, name, t, left, j = f[2], f[3], f[4], tonumber(f[5]), f[6] == "1", tonumber(f[7])
+	local lid, guid, name, t, left, j, stints = f[2], f[3], f[4], tonumber(f[5]), f[6] == "1", tonumber(f[7]), L.ParseStints(f[8])
 	local lg = ns.db.leagues[lid]
 	local me = L.Me()
 	if not lg or not lg.members[me] or lg.members[me].left or not t or guid == "" then
@@ -605,7 +680,7 @@ ns.Handle.LM = function(sender, f)
 	if guid == me then
 		return -- only this client decides whether we are in the league
 	end
-	if L.SetMember(lg, guid, name, t, left, j) then
+	if L.SetMember(lg, guid, name, t, left, j, stints) then
 		Changed()
 	end
 end

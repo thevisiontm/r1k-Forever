@@ -1588,6 +1588,9 @@ local leagueName = T.Text(view, 24, T.FONT_TITLE, C.goldHi)
 leagueName:SetPoint("LEFT", view, "TOPLEFT", 78, -21)
 local leagueSub = T.Text(view, 10, T.FONT_BODY, C.muted)
 leagueSub:SetPoint("TOPLEFT", 79, -36)
+-- which of your leagues this is ("2 OF 3"), under the < > buttons
+local leagueCount = T.Text(view, 9, T.FONT_BODY, C.muted)
+leagueCount:SetPoint("TOP", prevBtn, "BOTTOMRIGHT", 2, -3)
 
 local leaveBtn = T.Button(view, "LEAVE", 64, 24, "danger", nil, 10)
 leaveBtn:SetPoint("TOPRIGHT", -18, -12)
@@ -1710,7 +1713,7 @@ leaveBtn:SetScript("OnClick", function()
 		key = "leave" .. lg.id,
 		kind = "league",
 		title = "LEAVE LEAGUE",
-		text = "Leave this league? Your games stay in its history.",
+		text = "Leave this league? Your games stay on its leaderboard and in its history.",
 		big = lg.name,
 		buttons = {
 			{ text = "LEAVE", style = "danger", fn = function()
@@ -1776,6 +1779,8 @@ function RefreshLeague()
 		prevBtn:Disable()
 		nextBtn:Disable()
 	end
+	local _, _, idx = SelectedLeague()
+	leagueCount:SetText(#list > 1 and ("%d OF %d"):format(idx, #list) or "")
 
 	local members = 0
 	for _, m in pairs(lg.members) do
@@ -1803,8 +1808,8 @@ function RefreshLeague()
 			r.meBar:SetShown(isMe)
 			r.crown:SetShown(idx == 1 and s.games > 0)
 			r.cells.rank:SetText((idx == 1 and s.games > 0) and "" or tostring(idx))
-			r.cells.name:SetText(s.name .. (isMe and T.Color("  (you)", C.muted) or ""))
-			Colorize(r.cells.name, isMe and C.goldHi or C.text)
+			r.cells.name:SetText(s.name .. (isMe and T.Color("  (you)", C.muted) or "") .. (s.left and T.Color("  (left)", C.dim) or ""))
+			Colorize(r.cells.name, isMe and C.goldHi or (s.left and C.muted or C.text))
 			r.cells.wl:SetText(("%d - %d"):format(s.wins, s.losses))
 			r.cells.rate:SetText(s.games > 0 and (math.floor(s.wins / s.games * 100 + 0.5) .. "%") or "-")
 			r.cells.pts:SetText(T.Amount(s.netP, "p", true, 10))
@@ -2284,7 +2289,9 @@ HelpHeading("POINTS, LEDGER AND LEAGUES")
 HelpPara(("Points are bookkeeping between friends, not gold. %s shows who owes whom and how far up or down you are; "
 	.. "SETTLE records a payment once both players confirm it. %s puts a group of friends on one leaderboard, which "
 	.. "syncs whenever members are grouped together. Only games between members played while both were in the league "
-	.. "count there; games against anyone else stay in your own ledger. %s lists every match."):format(G("LEDGER"), G("LEAGUE"), G("HISTORY")))
+	.. "count there; games against anyone else stay in your own ledger. A player who leaves stays on the leaderboard "
+	.. "with the games they played as a member, and keeps them if they rejoin. You can be in as many leagues as you like: "
+	.. "NEW starts another, an invite adds one, and < > switch between them. %s lists every match."):format(G("LEDGER"), G("LEAGUE"), G("HISTORY")))
 
 HelpHeading("PRACTICE")
 HelpPara(("Press %s on the PLAY tab to play a Training Dummy. Your rolls are real /rolls, the dummy's are simulated, and "

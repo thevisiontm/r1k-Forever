@@ -1,5 +1,11 @@
 # R1k changelog
 
+## v2.2.2
+
+- Players who leave a league stay on its leaderboard (marked as left) with the games they played as members. Those games keep counting for everyone.
+- A player who leaves and rejoins keeps the games from their first time in the league. Members' earlier stints sync between clients.
+- You can be in as many leagues as you like. The League tab now shows which one you are looking at ("2 OF 3"); NEW starts another and < > switch between them.
+
 ## v2.2.1
 
 - League stats now count only games between league members that were played while both players were in the league. Games against players outside the league, games from before someone joined, and games after someone left no longer show up in the league's leaderboard, totals, settle plan or history. Your own ledger still counts every game.
