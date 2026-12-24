@@ -36,9 +36,15 @@ end
 T.ScaledSize = ScaledSize
 
 -- Set a font string's font through the type scale, falling back to a Blizzard font if the file won't load.
+local RecordFont -- set by the theme engine below
 function T.SetFont(fs, font, size, flags)
 	font = font or T.FONT_BODY
-	if fs:SetFont(font, ScaledSize(font, size), flags or "") == false then
+	local px = ScaledSize(font, size)
+	local ok = fs:SetFont(font, px, flags or "") ~= false
+	if RecordFont then
+		RecordFont(fs, font, px, flags)
+	end
+	if not ok then
 		fs:SetFont(T.FONT_FALLBACK, size or 12, flags or "")
 		-- WoW only picks up new font files at startup, so a /reload after an update can't load them.
 		if not T.fontWarned and font ~= T.FONT_FALLBACK then
@@ -95,8 +101,192 @@ local C = {
 	text = { 0.93, 0.93, 0.96 },
 	muted = { 0.72, 0.74, 0.80 },
 	dim = { 0.52, 0.54, 0.60 },
+	onAccent = { 0.13, 0.08, 0.02 }, -- text on gold buttons and the selected segment
 }
 T.C = C
+
+-- ---------------------------------------------------------------------------
+-- Theme engine. The windows are built while the files load, before saved settings exist, so every colour and font
+-- set through this kit is remembered and can be painted again: a theme changes the palette tables above in place,
+-- then T.Repaint() redraws every remembered texture, text, border and font. Direct SetTextColor, SetVertexColor,
+-- SetColorTexture and SetFont calls on regions made here are remembered too (as fixed values), so a repaint never
+-- brings back a colour that was changed since.
+-- ---------------------------------------------------------------------------
+local weak = { __mode = "k" }
+local fills = setmetatable({}, weak)   -- texture -> { c, a } or a gradient { orient, c1, c2 }
+local tints = setmetatable({}, weak)   -- texture -> { c, a } (vertex colour)
+local texts = setmetatable({}, weak)   -- font string or edit box -> { c, a }
+local borders = setmetatable({}, weak) -- border -> { c, a }
+local fonts = setmetatable({}, weak)   -- font string or edit box -> { role, path, size, flags }
+local grains = setmetatable({}, weak)  -- grain texture -> its base alpha
+local corners = setmetatable({}, weak) -- corner ornament -> true
+local buttons = setmetatable({}, weak) -- button -> true (labels refit after a font change)
+local derived = setmetatable({}, weak) -- base colour -> { [key] = derived colour }
+local RAW = {}
+T.grain, T.corners = 1, true
+
+local function Clamp01(v)
+	v = tonumber(v) or 0
+	return v < 0 and 0 or (v > 1 and 1 or v)
+end
+local function Derive(d)
+	local b, s, m = d.base, d.scale or 1, d.mix or 0
+	for i = 1, 3 do
+		local v = Clamp01((b[i] or 0) * s)
+		d[i] = v + (1 - v) * m
+	end
+	d[4] = d.alpha or b[4] or 1
+end
+-- A colour that follows another: same hue, its own alpha, optionally darker (scale < 1) or mixed towards white.
+-- It updates whenever the theme changes, so it can be used anywhere a palette colour can.
+function T.D(base, alpha, scale, mix)
+	local byKey = derived[base]
+	if not byKey then
+		byKey = {}
+		derived[base] = byKey
+	end
+	local key = tostring(alpha) .. ":" .. tostring(scale) .. ":" .. tostring(mix)
+	local d = byKey[key]
+	if not d then
+		d = { base = base, alpha = alpha, scale = scale, mix = mix }
+		byKey[key] = d
+		Derive(d)
+	end
+	return d
+end
+
+local function Unpack(c, a)
+	return c[1], c[2], c[3], a or c[4] or 1
+end
+-- Our regions carry their own copies of the colour methods; call the client's method under them.
+local function Raw(obj, name, raw)
+	if raw and rawget(obj, name) then
+		return raw
+	end
+	return obj[name]
+end
+
+local function LitFill(self, r, g, b, a)
+	fills[self] = { c = { r, g, b, a or 1 } }
+	RAW.fill(self, r, g, b, a or 1)
+end
+local function LitTint(self, r, g, b, a)
+	tints[self] = { c = { r, g, b, a or 1 } }
+	RAW.tint(self, r, g, b, a or 1)
+end
+local function LitText(self, r, g, b, a)
+	texts[self] = { c = { r, g, b, a or 1 } }
+	RAW.text(self, r, g, b, a or 1)
+end
+local function FontRole(path)
+	if path == T.FONT_TITLE then
+		return "title"
+	elseif path == T.FONT_BODY or path == T.FONT_BOLD then
+		return "body"
+	end
+	return nil
+end
+function RecordFont(fs, path, size, flags)
+	fonts[fs] = { role = FontRole(path), path = path, size = size, flags = flags }
+end
+local function LitFont(self, path, size, flags)
+	RecordFont(self, path, size, flags)
+	return RAW.font(self, path, size, flags)
+end
+
+local function WrapTexture(t)
+	if not RAW.fill then
+		RAW.fill, RAW.tint = t.SetColorTexture, t.SetVertexColor
+	end
+	t.SetColorTexture, t.SetVertexColor = LitFill, LitTint
+	return t
+end
+local function WrapText(fs)
+	if not RAW.text then
+		RAW.text, RAW.font = fs.SetTextColor, fs.SetFont
+	end
+	fs.SetTextColor, fs.SetFont = LitText, LitFont
+	return fs
+end
+
+function T.Fill(tex, c, a)
+	fills[tex] = { c = c, a = a }
+	Raw(tex, "SetColorTexture", RAW.fill)(tex, Unpack(c, a))
+end
+function T.Tint(tex, c, a)
+	tints[tex] = { c = c, a = a }
+	Raw(tex, "SetVertexColor", RAW.tint)(tex, Unpack(c, a))
+end
+function T.TextColor(fs, c, a)
+	texts[fs] = { c = c, a = a }
+	Raw(fs, "SetTextColor", RAW.text)(fs, Unpack(c, a))
+end
+function T.BorderColor(b, c, a)
+	borders[b] = { c = c, a = a }
+	b.Paint(Unpack(c, a))
+end
+
+local function PaintGradient(tex, orient, c1, c2)
+	if tex.SetGradient and CreateColor then
+		tex:SetGradient(orient, CreateColor(Unpack(c1)), CreateColor(Unpack(c2)))
+	else
+		Raw(tex, "SetVertexColor", RAW.tint)(tex, Unpack(c2))
+	end
+end
+
+local function PaintFont(fs, r)
+	local path = (r.role == "title" and T.FONT_TITLE) or (r.role == "body" and T.FONT_BODY) or r.path
+	local set = Raw(fs, "SetFont", RAW.font)
+	if set(fs, path, r.size, r.flags or "") == false then
+		set(fs, T.FONT_FALLBACK, r.size, r.flags or "")
+	end
+	r.path = path
+end
+
+function T.Repaint()
+	for _ = 1, 2 do -- twice, so a colour derived from a derived colour is current too
+		for _, byKey in pairs(derived) do
+			for _, d in pairs(byKey) do
+				Derive(d)
+			end
+		end
+	end
+	for tex, r in pairs(fills) do
+		if r.orient then
+			PaintGradient(tex, r.orient, r.c1, r.c2)
+		else
+			Raw(tex, "SetColorTexture", RAW.fill)(tex, Unpack(r.c, r.a))
+		end
+	end
+	for tex, r in pairs(tints) do
+		Raw(tex, "SetVertexColor", RAW.tint)(tex, Unpack(r.c, r.a))
+	end
+	for fs, r in pairs(texts) do
+		Raw(fs, "SetTextColor", RAW.text)(fs, Unpack(r.c, r.a))
+	end
+	for b, r in pairs(borders) do
+		b.Paint(Unpack(r.c, r.a))
+	end
+	for fs, r in pairs(fonts) do
+		PaintFont(fs, r)
+	end
+	for g, base in pairs(grains) do
+		g:SetAlpha(base * T.grain)
+	end
+	for t in pairs(corners) do
+		t:SetShown(T.corners)
+	end
+	for b in pairs(buttons) do
+		if b.FitLabel then
+			b:FitLabel()
+		end
+	end
+end
+T.Clamp01 = Clamp01
+T.RememberButton = function(b) buttons[b] = true end
+T.RememberGrain = function(g, base) grains[g] = base end
+T.RememberCorner = function(t) corners[t] = true end
+T.WrapTexture, T.WrapText = WrapTexture, WrapText
 
 -- ---------------------------------------------------------------------------
 -- Text and numbers
@@ -150,12 +340,12 @@ end
 -- Textures
 -- ---------------------------------------------------------------------------
 function T.Tex(parent, layer, sub)
-	return parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
+	return WrapTexture(parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0))
 end
 
 function T.Solid(parent, c, layer, sub)
 	local t = T.Tex(parent, layer, sub)
-	t:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+	T.Fill(t, c)
 	return t
 end
 
@@ -168,11 +358,8 @@ end
 -- Vertical: c1 is the bottom colour, c2 the top. Horizontal: c1 left, c2 right.
 function T.Gradient(tex, orient, c1, c2)
 	tex:SetTexture(T.WHITE)
-	if tex.SetGradient and CreateColor then
-		tex:SetGradient(orient, CreateColor(c1[1], c1[2], c1[3], c1[4] or 1), CreateColor(c2[1], c2[2], c2[3], c2[4] or 1))
-	else
-		tex:SetVertexColor(c2[1], c2[2], c2[3], c2[4] or 1)
-	end
+	fills[tex] = { orient = orient, c1 = c1, c2 = c2 }
+	PaintGradient(tex, orient, c1, c2)
 end
 
 -- A 1px border made of four textures.
@@ -181,7 +368,7 @@ function T.Border(f, c, size)
 	c = c or C.line
 	local b = { list = {} }
 	local function edge()
-		local t = T.Solid(f, c, "BORDER", 7)
+		local t = T.Tex(f, "BORDER", 7)
 		b.list[#b.list + 1] = t
 		return t
 	end
@@ -198,11 +385,16 @@ function T.Border(f, c, size)
 	right:SetPoint("TOPRIGHT")
 	right:SetPoint("BOTTOMRIGHT")
 	right:SetWidth(size)
-	function b.SetColor(r, g, bl, a)
+	function b.Paint(r, g, bl, a)
 		for _, t in ipairs(b.list) do
-			t:SetColorTexture(r, g, bl, a or 1)
+			RAW.fill(t, r, g, bl, a or 1)
 		end
 	end
+	function b.SetColor(r, g, bl, a)
+		borders[b] = { c = { r, g, bl, a or 1 } }
+		b.Paint(r, g, bl, a)
+	end
+	T.BorderColor(b, c)
 	f.border = b
 	return b
 end
@@ -231,8 +423,8 @@ function T.Hairline(f, c, height)
 	height = height or 1
 	local l = T.Tex(f, "ARTWORK", 2)
 	local r = T.Tex(f, "ARTWORK", 2)
-	T.Gradient(l, "HORIZONTAL", { c[1], c[2], c[3], 0 }, { c[1], c[2], c[3], 1 })
-	T.Gradient(r, "HORIZONTAL", { c[1], c[2], c[3], 1 }, { c[1], c[2], c[3], 0 })
+	T.Gradient(l, "HORIZONTAL", T.D(c, 0), T.D(c, 1))
+	T.Gradient(r, "HORIZONTAL", T.D(c, 1), T.D(c, 0))
 	l:SetHeight(height)
 	r:SetHeight(height)
 	return l, r
@@ -242,11 +434,10 @@ end
 -- Fonts
 -- ---------------------------------------------------------------------------
 function T.Text(parent, size, font, color, flags, layer)
-	local fs = parent:CreateFontString(nil, layer or "OVERLAY")
+	local fs = WrapText(parent:CreateFontString(nil, layer or "OVERLAY"))
 	fs:SetFontObject(GameFontHighlight)
 	T.SetFont(fs, font, size, flags)
-	color = color or C.text
-	fs:SetTextColor(color[1], color[2], color[3], color[4] or 1)
+	T.TextColor(fs, color or C.text)
 	fs:SetShadowColor(0, 0, 0, 0.6)
 	fs:SetShadowOffset(1, -1)
 	fs:SetWordWrap(false)
@@ -367,11 +558,12 @@ end
 -- Buttons
 -- ---------------------------------------------------------------------------
 local STYLES = {
-	gold = { bg1 = { 0.66, 0.45, 0.12 }, bg2 = { 1, 0.86, 0.48 }, text = { 0.13, 0.08, 0.02 }, border = { 1, 0.92, 0.65, 0.9 }, shadowText = false, glow = { 0.96, 0.72, 0.25, 0.55 } },
+	-- Every style follows the palette, so buttons change with the theme.
+	gold = { bg1 = T.D(C.gold, 1, 0.69), bg2 = T.D(C.goldHi, 1, 1, 0), text = C.onAccent, border = T.D(C.goldHi, 0.9, 1, 0.2), shadowText = false, glow = T.D(C.gold, 0.55) },
 	ghost = { bg1 = { 1, 1, 1, 0.025 }, bg2 = { 1, 1, 1, 0.075 }, text = C.text, border = { 1, 1, 1, 0.16 }, glow = { 1, 1, 1, 0.10 } },
-	green = { bg1 = { 0.10, 0.40, 0.20 }, bg2 = { 0.24, 0.72, 0.38 }, text = { 1, 1, 1 }, border = { 0.55, 1, 0.65, 0.65 }, glow = { 0.33, 0.87, 0.49, 0.40 } },
-	red = { bg1 = { 0.40, 0.09, 0.09 }, bg2 = { 0.75, 0.22, 0.22 }, text = { 1, 1, 1 }, border = { 1, 0.55, 0.55, 0.6 }, glow = { 0.96, 0.33, 0.33, 0.40 } },
-	danger = { bg1 = { 1, 0.3, 0.3, 0.03 }, bg2 = { 1, 0.3, 0.3, 0.10 }, text = { 1, 0.55, 0.55 }, border = { 1, 0.4, 0.4, 0.35 }, glow = { 0.96, 0.33, 0.33, 0.22 } },
+	green = { bg1 = T.D(C.green, 1, 0.45), bg2 = T.D(C.green, 1, 0.83), text = { 1, 1, 1 }, border = T.D(C.green, 0.65, 1, 0.3), glow = T.D(C.green, 0.40) },
+	red = { bg1 = T.D(C.red, 1, 0.42), bg2 = T.D(C.red, 1, 0.78), text = { 1, 1, 1 }, border = T.D(C.red, 0.6, 1, 0.3), glow = T.D(C.red, 0.40) },
+	danger = { bg1 = T.D(C.red, 0.03, 1, 0.1), bg2 = T.D(C.red, 0.10, 1, 0.1), text = T.D(C.red, 1, 1, 0.33), border = T.D(C.red, 0.35, 1, 0.1), glow = T.D(C.red, 0.22) },
 }
 
 T.ButtonStyles = STYLES
@@ -380,15 +572,14 @@ T.ButtonStyles = STYLES
 function T.Restyle(b, style)
 	local s = STYLES[style] or STYLES.ghost
 	T.Gradient(b.bg, "VERTICAL", s.bg1, s.bg2)
-	b.label:SetTextColor(s.text[1], s.text[2], s.text[3])
+	T.TextColor(b.label, s.text, 1)
 	if s.shadowText == false then
 		b.label:SetShadowColor(1, 1, 1, 0.25)
 	else
 		b.label:SetShadowColor(0, 0, 0, 0.85)
 	end
-	b.border.SetColor(s.border[1], s.border[2], s.border[3], s.border[4] or 1)
-	local gc = s.glow or { 1, 1, 1, 0.10 }
-	b.glow:SetVertexColor(gc[1], gc[2], gc[3], gc[4] or 1)
+	T.BorderColor(b.border, s.border)
+	T.Tint(b.glow, s.glow or { 1, 1, 1, 0.10 })
 end
 
 function T.Button(parent, text, w, h, style, onClick, fontSize)
@@ -416,10 +607,10 @@ function T.Button(parent, text, w, h, style, onClick, fontSize)
 	local spread = math.min(28, math.floor(h * 0.7))
 	b.glow:SetPoint("TOPLEFT", -spread, spread)
 	b.glow:SetPoint("BOTTOMRIGHT", spread, -spread)
-	local gc = s.glow or { 1, 1, 1, 0.10 }
-	b.glow:SetVertexColor(gc[1], gc[2], gc[3], gc[4] or 1)
+	T.Tint(b.glow, s.glow or { 1, 1, 1, 0.10 })
 	b.glow:SetAlpha(0)
 	b.label = T.Text(b, fontSize or (h >= 36 and 15 or 11), T.FONT_BOLD, s.text)
+	T.TextColor(b.label, s.text, 1)
 	b.label:SetPoint("CENTER")
 	b.label:SetText(text)
 	if s.shadowText == false then
@@ -472,16 +663,16 @@ function T.Button(parent, text, w, h, style, onClick, fontSize)
 		self:SetAlpha(1)
 	end)
 	-- Labels too long for the button step their font down until they fit (never below 9).
-	b.labelFont = T.FONT_BOLD
 	b.labelSize = fontSize or (h >= 36 and 15 or 11)
 	function b.FitLabel(self)
 		local size = self.labelSize
-		T.SetFont(self.label, self.labelFont, size)
+		T.SetFont(self.label, T.FONT_BOLD, size)
 		while size > 9 and self.label:GetStringWidth() > w - 16 do
 			size = size - 1
-			T.SetFont(self.label, self.labelFont, size)
+			T.SetFont(self.label, T.FONT_BOLD, size)
 		end
 	end
+	buttons[b] = true
 	function b.SetLabel(self, t)
 		self.label:SetText(t)
 		self:FitLabel()
@@ -503,12 +694,12 @@ function T.CloseButton(parent, onClick)
 	end
 	b:SetScript("OnEnter", function(self)
 		for i = 1, 2 do
-			self[i]:SetColorTexture(C.goldHi[1], C.goldHi[2], C.goldHi[3], 1)
+			T.Fill(self[i], C.goldHi, 1)
 		end
 	end)
 	b:SetScript("OnLeave", function(self)
 		for i = 1, 2 do
-			self[i]:SetColorTexture(C.muted[1], C.muted[2], C.muted[3], 1)
+			T.Fill(self[i], C.muted, 1)
 		end
 	end)
 	b:SetScript("OnClick", onClick)
@@ -524,7 +715,7 @@ function T.Input(parent, w, h, numeric, maxLetters, placeholder)
 	e:SetAutoFocus(false)
 	e:SetFontObject(ChatFontNormal)
 	pcall(T.SetFont, e, T.FONT_BODY, 12)
-	e:SetTextColor(C.text[1], C.text[2], C.text[3])
+	T.TextColor(e, C.text, 1)
 	e:SetTextInsets(9, 9, 0, 0)
 	e:SetJustifyH("LEFT")
 	if numeric then
@@ -548,10 +739,10 @@ function T.Input(parent, w, h, numeric, maxLetters, placeholder)
 	end
 	e:SetScript("OnTextChanged", UpdatePlaceholder)
 	e:SetScript("OnEditFocusGained", function(self)
-		self.border.SetColor(C.gold[1], C.gold[2], C.gold[3], 0.8)
+		T.BorderColor(self.border, C.gold, 0.8)
 	end)
 	e:SetScript("OnEditFocusLost", function(self)
-		self.border.SetColor(C.lineStrong[1], C.lineStrong[2], C.lineStrong[3], C.lineStrong[4])
+		T.BorderColor(self.border, C.lineStrong)
 	end)
 	e:SetScript("OnEscapePressed", e.ClearFocus)
 	e:SetScript("OnEnterPressed", e.ClearFocus)
@@ -597,11 +788,11 @@ function T.Segmented(parent, options, w, h, onChange)
 		for _, b in ipairs(self.buttons) do
 			if b.value == v then
 				b.sel:Show()
-				b.label:SetTextColor(0.13, 0.08, 0.02)
+				T.TextColor(b.label, C.onAccent, 1)
 				b.label:SetShadowColor(1, 1, 1, 0.2)
 			else
 				b.sel:Hide()
-				b.label:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
+				T.TextColor(b.label, C.muted, 1)
 				b.label:SetShadowColor(0, 0, 0, 0.85)
 			end
 		end
@@ -621,7 +812,7 @@ function T.Tabs(parent, names, onSelect)
 	bar.under = T.Solid(bar, C.gold, "ARTWORK", 2)
 	bar.under:SetHeight(2)
 	bar.glow = T.Media(bar, "glow", "BACKGROUND")
-	bar.glow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.22)
+	T.Tint(bar.glow, C.gold, 0.22)
 	bar.glow:SetHeight(26)
 	local x = 0
 	for i, name in ipairs(names) do
@@ -636,12 +827,12 @@ function T.Tabs(parent, names, onSelect)
 		x = x + w
 		b:SetScript("OnEnter", function(self)
 			if bar.selected ~= i then
-				self.label:SetTextColor(C.text[1], C.text[2], C.text[3])
+				T.TextColor(self.label, C.text, 1)
 			end
 		end)
 		b:SetScript("OnLeave", function(self)
 			if bar.selected ~= i then
-				self.label:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
+				T.TextColor(self.label, C.muted, 1)
 			end
 		end)
 		b:SetScript("OnClick", function()
@@ -680,9 +871,9 @@ function T.Tabs(parent, names, onSelect)
 		end
 		for j, b in ipairs(self.tabs) do
 			if j == i then
-				b.label:SetTextColor(C.goldHi[1], C.goldHi[2], C.goldHi[3])
+				T.TextColor(b.label, C.goldHi, 1)
 			else
-				b.label:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
+				T.TextColor(b.label, C.muted, 1)
 			end
 		end
 		if onSelect then
@@ -694,12 +885,12 @@ end
 
 -- A rounded-feeling "pill": dark panel with a coloured border and centred text.
 function T.Pill(parent, w, h, c)
-	local p = T.Panel(parent, { 0, 0, 0, 0.45 }, { c[1], c[2], c[3], 0.55 })
+	local p = T.Panel(parent, { 0, 0, 0, 0.45 }, T.D(c, 0.55))
 	p:SetSize(w, h)
 	p.text = T.Text(p, 11, T.FONT_BODY, C.text)
 	p.text:SetPoint("CENTER")
 	function p.SetAccent(self, col)
-		self.border.SetColor(col[1], col[2], col[3], 0.55)
+		T.BorderColor(self.border, T.D(col, 0.55))
 	end
 	return p
 end
@@ -755,7 +946,8 @@ function T.Dress(f, opts)
 		grain:SetHorizTile(true)
 		grain:SetVertTile(true)
 	end
-	grain:SetAlpha(opts.grain or 0.4)
+	grains[grain] = opts.grain or 0.4
+	grain:SetAlpha((opts.grain or 0.4) * T.grain)
 
 	local depth = opts.edge or 26
 	local function edge(p1, p2, horiz, size)
@@ -770,8 +962,8 @@ function T.Dress(f, opts)
 		return t
 	end
 	local a = opts.edgeAlpha or 0.07
-	local glowC = { gold[1], gold[2], gold[3], a }
-	local none = { gold[1], gold[2], gold[3], 0 }
+	local glowC = T.D(gold, a)
+	local none = T.D(gold, 0)
 	T.Gradient(edge("TOPLEFT", "TOPRIGHT", true, depth), "VERTICAL", none, glowC)
 	T.Gradient(edge("BOTTOMLEFT", "BOTTOMRIGHT", true, depth), "VERTICAL", glowC, none)
 	T.Gradient(edge("TOPLEFT", "BOTTOMLEFT", false, depth), "HORIZONTAL", glowC, none)
@@ -790,8 +982,10 @@ function T.Dress(f, opts)
 		t:SetSize(cs, cs)
 		t:SetPoint(s[1], s[2], s[3])
 		t:SetTexCoord(s[4], s[5], s[6], s[7])
-		t:SetVertexColor(gold[1], gold[2], gold[3], opts.cornerAlpha or 0.85)
+		T.Tint(t, gold, opts.cornerAlpha or 0.85)
+		t:SetShown(T.corners)
 		corners[i] = t
+		T.RememberCorner(t)
 	end
 	f.corners = corners
 	return corners
@@ -903,4 +1097,163 @@ function T.Enter(page)
 		end, { delay = delay })
 		delay = math.min(delay + 0.025, 0.35)
 	end
+end
+
+-- ---------------------------------------------------------------------------
+-- Themes: presets, fonts, and applying a theme (palette, background opacity, texture, corners, fonts).
+-- ---------------------------------------------------------------------------
+-- The colours a player can change, in the order the SETTINGS page lists them.
+T.COLOR_KEYS = {
+	{ "bg", "Window background" },
+	{ "panel", "Panels and cards" },
+	{ "line", "Lines and borders" },
+	{ "gold", "Accent" },
+	{ "goldHi", "Accent, light" },
+	{ "goldDim", "Accent, dark" },
+	{ "onAccent", "Text on accent buttons" },
+	{ "text", "Text" },
+	{ "muted", "Secondary text" },
+	{ "dim", "Faint text" },
+	{ "green", "Wins and gains" },
+	{ "red", "Losses and busts" },
+	{ "blue", "Remote and info" },
+}
+
+T.FONTS = {
+	{ key = "cinzel", name = "Cinzel", path = T.MEDIA .. "Fonts\\Cinzel-Bold.ttf" },
+	{ key = "game", name = "Game font", path = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF" },
+	{ key = "friz", name = "Friz Quadrata", path = "Fonts\\FRIZQT__.TTF" },
+	{ key = "arialn", name = "Arial Narrow", path = "Fonts\\ARIALN.TTF" },
+	{ key = "morpheus", name = "Morpheus", path = "Fonts\\MORPHEUS.TTF" },
+	{ key = "skurri", name = "Skurri", path = "Fonts\\SKURRI.TTF" },
+}
+local function FontPath(key)
+	for _, f in ipairs(T.FONTS) do
+		if f.key == key then
+			return f.path
+		end
+	end
+	return nil
+end
+function T.FontName(key)
+	for _, f in ipairs(T.FONTS) do
+		if f.key == key then
+			return f.name
+		end
+	end
+	return key or "?"
+end
+
+-- The palette as it ships, kept to fill in anything a theme leaves out.
+local DEFAULT = {}
+for k, c in pairs(C) do
+	DEFAULT[k] = { c[1], c[2], c[3], c[4] }
+end
+T.DEFAULT_COLORS = DEFAULT
+
+-- Presets list only what differs from the default palette.
+T.PRESETS = {
+	{ name = "Gaslight Gold", colors = {} },
+	{ name = "Glass", bgAlpha = 0.72, grain = 0, corners = false, colors = {} },
+	{ name = "Frost", colors = {
+		bg = { 0.035, 0.050, 0.075 }, panel = { 0.060, 0.085, 0.120 },
+		gold = { 0.45, 0.78, 1.00 }, goldHi = { 0.75, 0.92, 1.00 }, goldDim = { 0.18, 0.36, 0.55 },
+		onAccent = { 0.02, 0.06, 0.12 }, blue = { 0.72, 0.58, 1.00 },
+		text = { 0.92, 0.95, 1.00 }, muted = { 0.68, 0.76, 0.86 }, dim = { 0.47, 0.54, 0.64 },
+	} },
+	{ name = "Blood Moon", fontTitle = "morpheus", colors = {
+		bg = { 0.060, 0.030, 0.035 }, panel = { 0.100, 0.050, 0.055 },
+		gold = { 0.92, 0.30, 0.30 }, goldHi = { 1.00, 0.62, 0.55 }, goldDim = { 0.48, 0.12, 0.12 },
+		onAccent = { 0.12, 0.02, 0.02 }, red = { 1.00, 0.52, 0.18 },
+		text = { 0.96, 0.92, 0.92 }, muted = { 0.80, 0.70, 0.70 }, dim = { 0.58, 0.48, 0.48 },
+	} },
+	{ name = "Fel Fire", colors = {
+		bg = { 0.030, 0.050, 0.035 }, panel = { 0.050, 0.085, 0.060 },
+		gold = { 0.55, 0.95, 0.30 }, goldHi = { 0.80, 1.00, 0.60 }, goldDim = { 0.22, 0.45, 0.12 },
+		onAccent = { 0.04, 0.10, 0.02 }, green = { 0.35, 0.85, 0.95 },
+		text = { 0.92, 0.97, 0.92 }, muted = { 0.70, 0.80, 0.72 }, dim = { 0.48, 0.58, 0.50 },
+	} },
+	{ name = "Arcane", colors = {
+		bg = { 0.045, 0.035, 0.070 }, panel = { 0.075, 0.060, 0.110 },
+		gold = { 0.75, 0.55, 1.00 }, goldHi = { 0.90, 0.80, 1.00 }, goldDim = { 0.35, 0.22, 0.55 },
+		onAccent = { 0.08, 0.03, 0.14 }, blue = { 0.40, 0.80, 1.00 },
+		text = { 0.94, 0.92, 0.98 }, muted = { 0.76, 0.72, 0.84 }, dim = { 0.54, 0.50, 0.62 },
+	} },
+	{ name = "Silver", fontTitle = "friz", colors = {
+		bg = { 0.060, 0.060, 0.065 }, panel = { 0.090, 0.090, 0.100 },
+		gold = { 0.80, 0.82, 0.86 }, goldHi = { 0.96, 0.97, 1.00 }, goldDim = { 0.40, 0.42, 0.46 },
+		onAccent = { 0.06, 0.06, 0.07 },
+	} },
+}
+
+local function Copy3(c)
+	return { tonumber(c[1]) or 0, tonumber(c[2]) or 0, tonumber(c[3]) or 0 }
+end
+
+-- A complete theme (every colour filled in) from a preset or a saved theme.
+function T.FullTheme(src)
+	src = src or T.PRESETS[1]
+	local th = {
+		colors = {},
+		bgAlpha = tonumber(src.bgAlpha) or DEFAULT.bg[4],
+		grain = tonumber(src.grain) or 1,
+		corners = src.corners ~= false,
+		fontTitle = FontPath(src.fontTitle) and src.fontTitle or "cinzel",
+		fontBody = FontPath(src.fontBody) and src.fontBody or "game",
+	}
+	for _, kv in ipairs(T.COLOR_KEYS) do
+		local key = kv[1]
+		local c = src.colors and src.colors[key]
+		th.colors[key] = (type(c) == "table") and Copy3(c) or Copy3(DEFAULT[key])
+	end
+	return th
+end
+
+function T.CopyTheme(th)
+	local out = T.FullTheme(th)
+	out.name = th.name
+	return out
+end
+
+-- Change the palette in place and redraw everything.
+function T.ApplyTheme(th)
+	th = T.FullTheme(th)
+	for _, kv in ipairs(T.COLOR_KEYS) do
+		local key = kv[1]
+		local c, src = C[key], th.colors[key]
+		c[1], c[2], c[3] = Clamp01(src[1]), Clamp01(src[2]), Clamp01(src[3])
+	end
+	C.bg[4] = math.max(0.15, Clamp01(th.bgAlpha))
+	-- the second panel tone and the strong line follow the ones you pick
+	for i = 1, 3 do
+		C.panel2[i] = Clamp01(C.panel[i] * 1.33 + 0.003)
+		C.lineStrong[i] = C.line[i]
+	end
+	C.lineStrong[4] = math.min(1, (C.line[4] or 0.07) * 2)
+	T.grain = math.max(0, math.min(2, th.grain))
+	T.corners = th.corners
+	-- Fonts. The engine tells title text from body text by its font path, so the two paths must differ even when the
+	-- same font is picked for both; WoW's file paths ignore case, so the title path is upper-cased in that case.
+	local title, body = FontPath(th.fontTitle), FontPath(th.fontBody)
+	if title:lower() == body:lower() then
+		title = title:upper()
+	end
+	T.FONT_TITLE, T.FONT_BODY, T.FONT_BOLD = title, body, body
+	T.Repaint()
+end
+
+-- Swap the shipped palette's colour codes in a string for the current theme's (for text coloured at load time).
+function T.Recolor(text)
+	if type(text) ~= "string" then
+		return text
+	end
+	return (text:gsub("|c(%x%x%x%x%x%x%x%x)", function(code)
+		code = code:lower()
+		for key, d in pairs(DEFAULT) do
+			if C[key] and T.Hex(d):sub(3):lower() == code then
+				return T.Hex(C[key])
+			end
+		end
+		return "|c" .. code
+	end))
 end

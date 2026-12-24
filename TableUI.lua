@@ -12,7 +12,7 @@ local LINE_ROWS = 8
 local ROLL_ROWS = 7
 
 local function Colorize(fs, c)
-	fs:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+	T.TextColor(fs, c)
 end
 
 local function Wrap(fs, w, justify)
@@ -143,7 +143,7 @@ local liveTitle = U.SectionTitle(right, "LIVE", 14, -14)
 local liveDot = T.Media(right, "glow", "ARTWORK")
 liveDot:SetSize(18, 18)
 liveDot:SetPoint("LEFT", liveTitle, "RIGHT", 2, 0)
-liveDot:SetVertexColor(C.red[1], C.red[2], C.red[3], 0.9)
+T.Tint(liveDot, C.red, 0.9)
 local liveDotPulse = T.PulseAlpha(liveDot, 0.25, 1, 0.9)
 
 local pager = T.Text(right, 10, T.FONT_BODY, C.muted)
@@ -201,7 +201,7 @@ ring:SetVertexColor(1, 1, 1, 0.55)
 local ringGlow = T.Media(view, "glow", "BACKGROUND")
 ringGlow:SetSize(200, 200)
 ringGlow:SetPoint("CENTER", ring, "CENTER")
-ringGlow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.25)
+T.Tint(ringGlow, C.gold, 0.25)
 local capTop = T.Text(view, 8, T.FONT_BOLD, C.muted)
 capTop:SetPoint("CENTER", ring, "CENTER", 0, 22)
 local bigNum = T.Text(view, 26, T.FONT_BODY, C.text, "OUTLINE")

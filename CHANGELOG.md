@@ -1,5 +1,13 @@
 # R1k changelog
 
+## v2.3.0
+
+- Compact mode for raids, dungeons and fights: a small window with only the roll dial, who is playing, whose turn it is, the bust chance, the pot and the roll button. The new **-** button at the top right of the window shrinks it; the square in the compact window brings the full window back. The compact window can be dragged anywhere, and Escape does not close it.
+- New SETTINGS card (the gear at the top right): compact mode, switch to compact by itself in dungeons, in raids or in combat (and back to full when you leave), and win/loss music. The same compact options are under Options > AddOns > R1k.
+- Themes: change how R1k looks on the new SETTINGS page. Seven built-in themes (Gaslight Gold, Glass, Frost, Blood Moon, Fel Fire, Arcane, Silver), or make your own: every colour (colour picker or hex code), title and text fonts, background opacity, texture strength and corner ornaments. Save your themes by name; they appear next to the built-in ones. Changes show at once, in both windows and the popups.
+- SETTINGS also sizes the full window and the compact window separately.
+- New commands: `/r1k compact`, `/r1k full`, `/r1k settings`, `/r1k theme [name]`.
+
 ## v2.2.2
 
 - Players who leave a league stay on its leaderboard (marked as left) with the games they played as members. Those games keep counting for everyone.

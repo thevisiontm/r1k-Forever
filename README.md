@@ -54,6 +54,15 @@ R1k tracks everything for you: the score, the points, who owes whom, and every g
 ### Practice mode
 - Play a full game against a **Training Dummy** to learn the flow, or just to enjoy the dice. Practice games are never recorded.
 
+### Compact mode
+- A small window for raids, dungeons and fights: the roll dial, both players, whose turn it is, the bust chance and the roll button.
+- Press **-** at the top right to shrink, and the square in the compact window to go back to full.
+- In **Settings** (the gear), R1k can switch to compact by itself in dungeons, in raids or in combat, and back when you leave.
+
+### Themes
+- Seven built-in themes, or make your own on the **Settings** page: every colour, the title and text fonts, background opacity, texture and corner ornaments. Save as many as you like by name.
+- Set the size of the full window and the compact window separately.
+
 ### Built-in help
 - Press the **?** button for a complete how-to-play guide inside the addon.
 
@@ -72,6 +81,9 @@ R1k tracks everything for you: the score, the points, who owes whom, and every g
 | `/r1k roll` | Roll on your turn |
 | `/r1k forfeit` | Give up the current game |
 | `/r1k league <name>` | Start a league |
+| `/r1k compact` | Compact mode on or off (`/r1k full` goes back to the full window) |
+| `/r1k settings` | Compact mode, themes, colours, fonts, opacity and window sizes |
+| `/r1k theme [name]` | List the themes, or switch to one |
 | `/r1k trust` | Grouped games only: accept rolls the server cannot confirm. Off by default, and it makes cheating easier. |
 
 You can also open R1k from the addon compartment button next to the minimap.
@@ -118,9 +130,11 @@ The repository root is the addon folder.
 | `Hash.lua` | SHA-256 and the lock-in (commit-reveal) helpers for remote rolls |
 | `Ledger.lua` | Game and settlement records, balances, stats, leagues and league sync |
 | `Game.lua` | Match engine: challenges, turns, roll checking, timers, best-of scoring |
-| `Theme.lua` | Visual style: fonts, colours, buttons, tabs, animation helpers |
+| `Theme.lua` | Visual style: palette, theme engine and presets, fonts, buttons, tabs, animation helpers |
 | `Cards.lua` | Popup cards for challenges, counter-offers, league invites and settle requests |
 | `UI.lua` | The main window (Play, League, Ledger, History and Help pages) and slash commands |
+| `Compact.lua` | Compact mode window and the Options > AddOns page |
+| `Settings.lua` | The Settings page: compact options, themes, colours, fonts, opacity and window sizes |
 | `Media/` | Textures (`.tga`) and the Cinzel title font |
 | `Media/Screenshots/` | Gallery images for this page and CurseForge. Not included in the addon download. |
 | `.pkgmeta` | CurseForge packager settings: package name, changelog, files left out of the zip |

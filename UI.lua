@@ -50,7 +50,7 @@ local sheen = T.Tex(main, "BACKGROUND", -6)
 sheen:SetPoint("TOPLEFT")
 sheen:SetPoint("TOPRIGHT")
 sheen:SetHeight(180)
-T.Gradient(sheen, "VERTICAL", { 0.16, 0.12, 0.04, 0 }, { 0.26, 0.19, 0.06, 0.40 })
+T.Gradient(sheen, "VERTICAL", T.D(C.gold, 0, 0.17), T.D(C.gold, 0.40, 0.27))
 local vignette = T.Tex(main, "BACKGROUND", -5)
 vignette:SetPoint("BOTTOMLEFT")
 vignette:SetPoint("BOTTOMRIGHT")
@@ -97,7 +97,7 @@ wordmark:SetPoint("TOPLEFT", 12, -3)
 local tagline = T.Text(main, 13, T.FONT_TITLE, C.goldDim)
 tagline:SetPoint("BOTTOMLEFT", wordmark, "BOTTOMRIGHT", 10, 13)
 tagline:SetText("A WoW Forever Death Roll Dice Game")
-tagline:SetTextColor(0.80, 0.64, 0.30)
+T.TextColor(tagline, T.D(C.gold, 1, 0.83))
 
 local closeBtn = T.CloseButton(main, function()
 	main:Hide()
@@ -110,15 +110,15 @@ helpBtn:SetPoint("TOPRIGHT", -44, -12)
 -- Ring and "?" are one texture, so the mark is centred exactly (text gets snapped to whole pixels).
 local helpRing = T.Media(helpBtn, "helpbutton", "ARTWORK")
 helpRing:SetAllPoints()
-helpRing:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.90)
+T.Tint(helpRing, C.gold, 0.90)
 helpBtn:SetScript("OnEnter", function()
-	helpRing:SetVertexColor(C.goldHi[1], C.goldHi[2], C.goldHi[3], 1)
+	T.Tint(helpRing, C.goldHi, 1)
 	GameTooltip:SetOwner(helpBtn, "ANCHOR_BOTTOM")
 	GameTooltip:SetText("How to play")
 	GameTooltip:Show()
 end)
 helpBtn:SetScript("OnLeave", function()
-	helpRing:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.90)
+	T.Tint(helpRing, C.gold, 0.90)
 	GameTooltip:Hide()
 end)
 helpBtn:SetScript("OnClick", function()
@@ -154,7 +154,7 @@ content:SetPoint("BOTTOMRIGHT", 0, 28)
 local footerIcon = T.Media(main, "check", "ARTWORK")
 footerIcon:SetSize(11, 11)
 footerIcon:SetPoint("BOTTOMLEFT", 36, 10)
-footerIcon:SetVertexColor(C.green[1], C.green[2], C.green[3])
+T.Tint(footerIcon, C.green, 1)
 local footer = T.Text(main, 9, T.FONT_BODY, C.dim)
 footer:SetPoint("LEFT", footerIcon, "RIGHT", 6, 0)
 footer:SetText("Every roll is checked against the server's own roll message")
@@ -249,7 +249,7 @@ local function SetClassIcon(tex, unit)
 end
 
 local function Colorize(fs, c)
-	fs:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+	T.TextColor(fs, c)
 end
 
 local function SignedColor(n)
@@ -272,6 +272,8 @@ ns.UI = {
 	main = main, NewPage = NewPage, SectionTitle = SectionTitle, Colorize = Colorize,
 	ClassColor = function(unit) return ClassColor(ClassInfo(unit)) end, SetClassIcon = SetClassIcon,
 	CurrentOptions = function() return CurrentOptions and CurrentOptions() or {} end,
+	ChallengeUnit = function() return ChallengeUnit and ChallengeUnit() end,
+	helpBtn = helpBtn, recordBadge = recordBadge,
 }
 
 do
@@ -382,7 +384,7 @@ end
 local challengeGlow = T.Media(cc, "glow", "BACKGROUND", 1)
 challengeGlow:SetSize(380, 90)
 challengeGlow:SetPoint("TOP", 0, -180)
-challengeGlow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.25)
+T.Tint(challengeGlow, C.gold, 0.25)
 
 local challengeBtn = T.Button(cc, "CHALLENGE", 308, 40, "gold", function()
 	ns.Challenge(ChallengeUnit() or "target", CurrentOptions())
@@ -454,9 +456,9 @@ suggest:SetPoint("BOTTOMLEFT", nameInput, "TOPLEFT", 0, 3)
 suggest:EnableMouse(true)
 suggest:Hide()
 T.Shadow(suggest, 16, 0.75)
-local suggestBg = T.Solid(suggest, { 0.06, 0.065, 0.085, 0.98 }, "BACKGROUND")
+local suggestBg = T.Solid(suggest, T.D(C.panel, 0.98, 0.82), "BACKGROUND")
 suggestBg:SetAllPoints()
-T.Border(suggest, { C.gold[1], C.gold[2], C.gold[3], 0.45 })
+T.Border(suggest, T.D(C.gold, 0.45))
 
 local SOURCE_COLOR = { Friend = C.green, ["Battle.net"] = C.blue, Guild = C.gold }
 local suggestRows, suggestList, suggestSel, nameCache = {}, {}, 1, nil
@@ -475,7 +477,7 @@ for i = 1, SUGGEST_ROWS do
 	b:SetHeight(24)
 	b:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 24)
 	b:SetPoint("TOPRIGHT", -4, -4 - (i - 1) * 24)
-	b.sel = T.Solid(b, { C.gold[1], C.gold[2], C.gold[3], 0.14 }, "BACKGROUND")
+	b.sel = T.Solid(b, T.D(C.gold, 0.14), "BACKGROUND")
 	b.sel:SetAllPoints()
 	b.hl = T.Solid(b, { 1, 1, 1, 0.06 }, "HIGHLIGHT")
 	b.hl:SetAllPoints()
@@ -593,7 +595,7 @@ local function UpdateSuggest()
 			b.source:SetText(string.upper(e.source))
 			Colorize(b.source, col)
 			if e.online then
-				b.dot:SetVertexColor(C.green[1], C.green[2], C.green[3], 1)
+				T.Tint(b.dot, C.green, 1)
 				Colorize(b.name, C.text)
 			else
 				b.dot:SetVertexColor(0.5, 0.5, 0.55, 0.5)
@@ -679,7 +681,7 @@ rateBg:SetPoint("TOP", 0, -112)
 local rateFill = T.Tex(rc, "ARTWORK", 1)
 rateFill:SetPoint("TOPLEFT", rateBg, "TOPLEFT")
 rateFill:SetHeight(6)
-T.Gradient(rateFill, "HORIZONTAL", { 0.16, 0.55, 0.30 }, C.green)
+T.Gradient(rateFill, "HORIZONTAL", T.D(C.green, 1, 0.6), C.green)
 local rateText = T.Text(rc, 10, T.FONT_BODY, C.muted)
 rateText:SetPoint("TOP", rateBg, "BOTTOM", 0, -6)
 
@@ -706,11 +708,11 @@ waiting:SetAllPoints()
 local waitGlow = T.Media(waiting, "glow", "BACKGROUND")
 waitGlow:SetSize(300, 300)
 waitGlow:SetPoint("CENTER", 0, 50)
-waitGlow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.25)
+T.Tint(waitGlow, C.gold, 0.25)
 local waitRing = T.Media(waiting, "ringdash", "ARTWORK")
 waitRing:SetSize(150, 150)
 waitRing:SetPoint("CENTER", 0, 50)
-waitRing:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.8)
+T.Tint(waitRing, C.gold, 0.8)
 local waitSpin = T.Spin(waitRing, 2.4, true)
 local waitDice = T.Media(waiting, "emblem", "ARTWORK", 1)
 waitDice:SetSize(64, 64)
@@ -761,7 +763,7 @@ ringBase:SetVertexColor(1, 1, 1, 0.07)
 local ringDash = T.Media(arena, "ringdash", "ARTWORK", 1)
 ringDash:SetSize(200, 200)
 ringDash:SetPoint("CENTER")
-ringDash:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.6)
+T.Tint(ringDash, C.gold, 0.6)
 local ringSlow = T.Spin(ringDash, 40, true)
 local ringFast = T.Media(arena, "ringdash", "ARTWORK", 2)
 ringFast:SetSize(176, 176)
@@ -817,7 +819,7 @@ local thud = T.Shake(main, 0.5)
 local tumble = T.Media(arena, "dice", "ARTWORK", 3)
 tumble:SetSize(84, 84)
 tumble:SetPoint("CENTER")
-tumble:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+T.Tint(tumble, C.gold, 1)
 tumble:Hide()
 
 -- Full-window colour flash (red on a bust, gold on a close call). Sits above everything, takes no clicks.
@@ -848,7 +850,7 @@ local function PlayerCard(anchor, x)
 	c.glow = T.Media(c, "glow", "BACKGROUND", -1)
 	c.glow:SetPoint("TOPLEFT", -40, 40)
 	c.glow:SetPoint("BOTTOMRIGHT", 40, -40)
-	c.glow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.35)
+	T.Tint(c.glow, C.gold, 0.35)
 	c.glowPulse = T.PulseAlpha(c.glow, 0.3, 1, 0.8)
 	c.iconRing = T.Media(c, "ring", "ARTWORK")
 	c.iconRing:SetSize(54, 54)
@@ -915,7 +917,7 @@ end
 local rollGlow = T.Media(game, "glow", "BACKGROUND", 1)
 rollGlow:SetSize(380, 110)
 rollGlow:SetPoint("BOTTOM", 0, -24)
-rollGlow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.5)
+T.Tint(rollGlow, C.gold, 0.5)
 local rollGlowPulse = T.PulseAlpha(rollGlow, 0.25, 1, 0.7)
 
 local rollBtn = T.Button(game, "ROLL", 250, 46, "gold", function()
@@ -949,7 +951,7 @@ overBand:SetPoint("LEFT", 0, 0)
 overBand:SetPoint("RIGHT", 0, 0)
 overBand:SetPoint("TOP", 0, -60)
 overBand:SetHeight(218)
-T.Gradient(overBand, "VERTICAL", { 0.02, 0.02, 0.03, 0.97 }, { 0.05, 0.045, 0.04, 0.97 })
+T.Gradient(overBand, "VERTICAL", T.D(C.bg, 0.97, 0.47), T.D(C.panel, 0.97, 0.6))
 local overLineT1, overLineT2 = T.Hairline(over, C.gold, 1)
 overLineT1:SetPoint("BOTTOMLEFT", overBand, "TOPLEFT")
 overLineT1:SetPoint("BOTTOMRIGHT", overBand, "TOP")
@@ -978,7 +980,7 @@ overFlourish:Hide()
 local overCrown = T.Media(over, "crown", "ARTWORK", 2)
 overCrown:SetSize(34, 34)
 overCrown:SetPoint("BOTTOM", overTitle, "TOP", 0, 2)
-overCrown:SetVertexColor(C.goldHi[1], C.goldHi[2], C.goldHi[3])
+T.Tint(overCrown, C.goldHi, 1)
 local overCrownPop = T.Pop(overCrown, 2.6, 0.45)
 -- a band of light that sweeps across the banner once
 local overSweep = T.Media(over, "sweep", "ARTWORK", 3)
@@ -989,7 +991,7 @@ overSweep:SetAlpha(0)
 local burst = {}
 for i = 1, 12 do
 	local st = T.Media(over, "star", "ARTWORK", 2)
-	st:SetVertexColor(C.goldHi[1], C.goldHi[2], C.goldHi[3])
+	T.Tint(st, C.goldHi, 1)
 	st:Hide()
 	burst[i] = st
 end
@@ -1160,7 +1162,7 @@ local function FillPlayerCard(c, unit, isMe, g)
 		end
 		c.iconRing:SetVertexColor(col[1], col[2], col[3], 0.9)
 	else
-		c.border.SetColor(C.line[1], C.line[2], C.line[3], C.line[4])
+		T.BorderColor(c.border, C.line)
 		c.glow:Hide()
 		c.glowPulse:Stop()
 		c.turn:Hide()
@@ -1180,7 +1182,7 @@ local function ShowOver(g, quiet)
 		overTitle:SetText("VICTORY")
 		Colorize(overTitle, C.goldHi)
 		overAmount:SetText(g.unit == "f" and "Bragging rights" or T.Amount(g.wager, g.unit, true, 18))
-		overGlow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.45)
+		T.Tint(overGlow, C.gold, 0.45)
 		if quiet then
 			-- shown again without the music (the window was reopened on a finished match)
 		elseif ns.db.stings == false or not T.PlaySting("r1k-Win.mp3") then
@@ -1190,7 +1192,7 @@ local function ShowOver(g, quiet)
 		overTitle:SetText("YOU LOSE")
 		Colorize(overTitle, C.red)
 		overAmount:SetText(g.unit == "f" and "Better luck next time" or T.Amount(-g.wager, g.unit, true, 18))
-		overGlow:SetVertexColor(C.red[1], C.red[2], C.red[3], 0.4)
+		T.Tint(overGlow, C.red, 0.4)
 		if quiet then
 			-- no music when shown again
 		elseif ns.db.stings == false or not T.PlaySting("r1k-Loss.mp3") then
@@ -1544,11 +1546,11 @@ create:SetAllPoints()
 local createGlow = T.Media(create, "glow", "BACKGROUND")
 createGlow:SetSize(260, 260)
 createGlow:SetPoint("TOP", 0, 10)
-createGlow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.3)
+T.Tint(createGlow, C.gold, 0.3)
 local createCrown = T.Media(create, "crown", "ARTWORK")
 createCrown:SetSize(64, 64)
 createCrown:SetPoint("TOP", 0, -50)
-createCrown:SetVertexColor(C.goldHi[1], C.goldHi[2], C.goldHi[3])
+T.Tint(createCrown, C.goldHi, 1)
 local createTitle = T.Text(create, 28, T.FONT_TITLE, C.goldHi)
 createTitle:SetPoint("TOP", 0, -126)
 createTitle:SetText("Start a League")
@@ -1635,7 +1637,7 @@ for i = 1, LEAGUE_ROWS do
 	r.bg:SetAllPoints()
 	r.me = T.Tex(r, "BACKGROUND", 1)
 	r.me:SetAllPoints()
-	T.Gradient(r.me, "HORIZONTAL", { C.gold[1], C.gold[2], C.gold[3], 0.16 }, { C.gold[1], C.gold[2], C.gold[3], 0 })
+	T.Gradient(r.me, "HORIZONTAL", T.D(C.gold, 0.16), T.D(C.gold, 0))
 	r.meBar = T.Solid(r, C.gold, "ARTWORK")
 	r.meBar:SetPoint("TOPLEFT")
 	r.meBar:SetPoint("BOTTOMLEFT")
@@ -1643,7 +1645,7 @@ for i = 1, LEAGUE_ROWS do
 	r.crown = T.Media(r, "crown", "ARTWORK")
 	r.crown:SetSize(16, 16)
 	r.crown:SetPoint("LEFT", 15, 0)
-	r.crown:SetVertexColor(C.goldHi[1], C.goldHi[2], C.goldHi[3])
+	T.Tint(r.crown, C.goldHi, 1)
 	r.cells = {}
 	for _, col in ipairs(COLS) do
 		local fs = T.Text(r, col.key == "name" and 12 or 11, T.FONT_BODY, C.text)
@@ -1662,7 +1664,7 @@ leagueEmptyRows:SetText("No games between members yet. Group up and roll!")
 local syncIcon = T.Media(view, "sync", "ARTWORK")
 syncIcon:SetSize(11, 11)
 syncIcon:SetPoint("BOTTOMLEFT", 18, 8)
-syncIcon:SetVertexColor(C.muted[1], C.muted[2], C.muted[3])
+T.Tint(syncIcon, C.muted, 1)
 local syncText = T.Text(view, 9, T.FONT_BODY, C.muted)
 syncText:SetPoint("LEFT", syncIcon, "RIGHT", 6, 0)
 local syncBtn = T.Button(view, "SYNC NOW", 90, 22, "ghost", nil, 9)
@@ -1925,15 +1927,15 @@ function RefreshLedger()
 	if s.netP > 0 then
 		heroText:SetText("YOU ARE UP")
 		Colorize(heroText, C.green)
-		heroGlow:SetVertexColor(C.green[1], C.green[2], C.green[3], 0.2)
+		T.Tint(heroGlow, C.green, 0.2)
 	elseif s.netP < 0 then
 		heroText:SetText("YOU ARE DOWN")
 		Colorize(heroText, C.red)
-		heroGlow:SetVertexColor(C.red[1], C.red[2], C.red[3], 0.2)
+		T.Tint(heroGlow, C.red, 0.2)
 	else
 		heroText:SetText("ALL SQUARE")
 		Colorize(heroText, C.gold)
-		heroGlow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.15)
+		T.Tint(heroGlow, C.gold, 0.15)
 	end
 	heroGold:SetText(T.Amount(s.netP, "p", true, 18))
 	heroPts:SetText(T.Color(("%d W  ·  %d L"):format(s.wins, s.losses), C.muted))
@@ -2160,10 +2162,10 @@ function RefreshHistory()
 			end
 			if e.src == "self" then
 				r.src:SetTexture(T.MEDIA .. "check")
-				r.src:SetVertexColor(C.green[1], C.green[2], C.green[3])
+				T.Tint(r.src, C.green, 1)
 			else
 				r.src:SetTexture(T.MEDIA .. "sync")
-				r.src:SetVertexColor(C.muted[1], C.muted[2], C.muted[3])
+				T.Tint(r.src, C.muted, 1)
 			end
 		else
 			r:Hide()
@@ -2203,7 +2205,7 @@ local helpFade = T.Tex(help, "OVERLAY")
 helpFade:SetPoint("BOTTOMLEFT", 0, 6)
 helpFade:SetPoint("BOTTOMRIGHT", 0, 6)
 helpFade:SetHeight(26)
-T.Gradient(helpFade, "VERTICAL", { C.bg[1], C.bg[2], C.bg[3], 1 }, { C.bg[1], C.bg[2], C.bg[3], 0 })
+T.Gradient(helpFade, "VERTICAL", T.D(C.bg, 1), T.D(C.bg, 0))
 
 local helpItems = {}
 local HELP_W = 548
@@ -2223,7 +2225,7 @@ local function HelpPara(text, color)
 	fs:SetWordWrap(true)
 	fs:SetSpacing(3)
 	fs:SetText(text)
-	helpItems[#helpItems + 1] = { kind = "text", fs = fs, gap = 8 }
+	helpItems[#helpItems + 1] = { kind = "text", fs = fs, gap = 8, raw = text }
 end
 
 local function HelpCallout(title, text, accent)
@@ -2305,6 +2307,20 @@ HelpPara(("%s shows matches between other players in your group as they happen. 
 	.. "with the host's start number, wager, best-of and turn timer. A short turn timer keeps the line moving.")
 	:format(G("TABLE"), G("START TABLE"), G("JOIN")))
 
+HelpHeading("COMPACT MODE")
+HelpPara(("For raids, dungeons and fights. The %s button at the top right shrinks R1k to a small window with only the "
+	.. "roll dial, who is playing, whose turn it is, the bust chance and the roll button. The square in the compact "
+	.. "window brings the full window back. The %s (gear) can switch to compact by itself in dungeons, in raids or in "
+	.. "combat, and back to full when you leave. Escape does not close the compact window; its X does.")
+	:format(G("-"), G("SETTINGS")))
+
+HelpHeading("THEMES AND LOOK")
+HelpPara(("The %s page (the gear) changes how R1k looks. Pick a built-in theme with < >, or make your own: click any "
+	.. "colour to change it (or type a hex code), choose the title and text fonts, and set the background opacity, the "
+	.. "texture and the corner ornaments. Name it and press %s to keep it; your themes sit in the list with the "
+	.. "built-in ones. %s undoes changes you have not saved. %s also sizes the full and compact windows.")
+	:format(G("SETTINGS"), G("SAVE"), G("RESET"), G("SIZE")))
+
 HelpHeading("COMMANDS")
 HelpPara(table.concat({
 	G("/r1k") .. "  open or close the window",
@@ -2318,9 +2334,17 @@ HelpPara(table.concat({
 	G("/r1k table") .. "  watch live matches and see the table",
 	G("/r1k join") .. "   " .. G("/r1k leave") .. "  join or leave the table's line",
 	G("/r1k sound") .. "  turn the win/loss music on or off",
+	G("/r1k compact") .. "  compact mode on or off   " .. G("/r1k full") .. "  full window   " .. G("/r1k settings"),
+	G("/r1k theme [name]") .. "  list the themes, or switch to one",
 }, "\n"), C.muted)
 
 local function LayoutHelp()
+	-- highlighted words were coloured when the page was built; give them the current theme's colours
+	for _, it in ipairs(helpItems) do
+		if it.raw then
+			it.fs:SetText(T.Recolor(it.raw))
+		end
+	end
 	local y = 4
 	for i, it in ipairs(helpItems) do
 		if i > 1 then
@@ -2366,7 +2390,7 @@ function ns.ShowHelp()
 		page:SetShown(key == "help")
 	end
 	for _, b in ipairs(tabs.tabs or {}) do
-		b.label:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
+		T.TextColor(b.label, C.muted, 1)
 	end
 	tabs.under:Hide()
 	tabs.glow:Hide()
@@ -2391,13 +2415,17 @@ function ns.Refresh()
 	end
 	if ns.game and ns.game.remote then
 		footer:SetText("Remote match: rolls are made by both addons. Only grouped /roll is checked by the WoW server.")
-		footerIcon:SetVertexColor(C.blue[1], C.blue[2], C.blue[3])
+		T.Tint(footerIcon, C.blue, 1)
 	else
 		footer:SetText("Every grouped roll is checked against the server's own roll message")
-		footerIcon:SetVertexColor(C.green[1], C.green[2], C.green[3])
+		T.Tint(footerIcon, C.green, 1)
 	end
 	if currentPage == "help" then
 		return
+	elseif currentPage == "settings" then
+		if ns.RefreshSettings then
+			ns.RefreshSettings()
+		end
 	elseif currentPage == "play" then
 		RefreshPlay()
 	elseif currentPage == "table" then
@@ -2423,6 +2451,34 @@ function ns.ShowFrame(page)
 		end
 	end
 	ns.Refresh()
+end
+
+-- A page with no tab of its own (SETTINGS) shows with no tab selected; ns.BackFromExtraPage returns to the last tab.
+local extraReturn = 1
+function ns.ShowExtraPage(key)
+	if not pages[key] then
+		return
+	end
+	if currentPage ~= key and tabs.selected then
+		extraReturn = tabs.selected
+	end
+	currentPage = key
+	main:Show()
+	for k, page in pairs(pages) do
+		page:SetShown(k == key)
+	end
+	for _, b in ipairs(tabs.tabs or {}) do
+		T.TextColor(b.label, C.muted, 1)
+	end
+	tabs.under:Hide()
+	tabs.glow:Hide()
+	tabs.ux = nil
+	tabs.selected = nil
+	T.Enter(pages[key])
+	ns.Refresh()
+end
+function ns.BackFromExtraPage()
+	tabs:Select(extraReturn or 1)
 end
 
 function ns.Toggle()
@@ -2509,6 +2565,9 @@ local HELP = {
 	"/r1k table - watch live matches in your group and see the table",
 	"/r1k join  /  /r1k leave - join or leave the group's table (winner stays on)",
 	"/r1k sound - turn the win/loss music on or off",
+	"/r1k compact - compact mode on or off  (/r1k full - back to the full window)",
+	"/r1k settings - compact mode, themes, colours, fonts, opacity and window size",
+	"/r1k theme [name] - list the themes, or switch to one",
 }
 
 -- The key and the SLASH_ names must match exactly: SlashCmdList.RANDONEK <-> SLASH_RANDONEK1, SLASH_RANDONEK2.

@@ -16,3 +16,5 @@ Table.lua
 Cards.lua
 UI.lua
 TableUI.lua
+Compact.lua
+Settings.lua

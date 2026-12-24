@@ -34,7 +34,7 @@ local sheen = T.Tex(card, "BACKGROUND", -6)
 sheen:SetPoint("TOPLEFT")
 sheen:SetPoint("TOPRIGHT")
 sheen:SetHeight(120)
-T.Gradient(sheen, "VERTICAL", { 0.2, 0.15, 0.05, 0 }, { 0.30, 0.22, 0.07, 0.45 })
+T.Gradient(sheen, "VERTICAL", T.D(C.gold, 0, 0.21), T.D(C.gold, 0.45, 0.31))
 T.Border(card, { 1, 1, 1, 0.12 })
 T.Dress(card, { corner = 22, edge = 18 })
 
@@ -47,7 +47,7 @@ lineR:SetPoint("TOPRIGHT")
 local iconGlow = T.Media(card, "glow", "ARTWORK", 1)
 iconGlow:SetSize(110, 110)
 iconGlow:SetPoint("TOPLEFT", -16, 18)
-iconGlow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.35)
+T.Tint(iconGlow, C.gold, 0.35)
 local iconGlowPulse = T.PulseAlpha(iconGlow, 0.35, 1, 0.9)
 
 local icon = T.Media(card, "emblem", "ARTWORK", 2)
@@ -143,7 +143,7 @@ local function Present(c)
 	if iconName == "emblem" then
 		icon:SetVertexColor(1, 1, 1)
 	else
-		icon:SetVertexColor(C.goldHi[1], C.goldHi[2], C.goldHi[3])
+		T.Tint(icon, C.goldHi, 1)
 	end
 
 	if c.input then
